@@ -20,6 +20,7 @@ HEADERS = {"User-Agent": "agri-forecast"}
 TIMEOUT = 8
 
 app = Flask(__name__, static_folder="public", static_url_path="")
+app.json.sort_keys = False  # keep crops in the order the data files list them
 
 
 @lru_cache(maxsize=32)
@@ -74,6 +75,32 @@ def country_data(country):
     if country not in COUNTRIES:
         abort(404)
     return cached(read(country, "index"), 86400)
+
+
+@app.get("/api/map/<country>")
+def map_data(country):
+    if country not in COUNTRIES:
+        abort(404)
+    return cached(read(country, "map"), 86400)
+
+
+@app.get("/api/nearest")
+def nearest():
+    """The place whose centre is closest to a position, or null when it is over 150 km away."""
+    country = request.args.get("country", "")
+    lat, lon = request.args.get("lat", type=float), request.args.get("lon", type=float)
+    if country not in COUNTRIES or lat is None or lon is None or not (abs(lat) <= 90 and abs(lon) <= 180):
+        abort(400)
+    best = min(read(country, "centers"), key=lambda c: distance_km(lat, lon, c[1], c[2]))
+    near = distance_km(lat, lon, best[1], best[2]) <= 150
+    response = jsonify({"place": best[0] if near else None})
+    response.headers["Cache-Control"] = "no-store"  # it is about someone's location
+    return response
+
+
+def distance_km(lat1, lon1, lat2, lon2):
+    x = math.radians(lon2 - lon1) * math.cos(math.radians((lat1 + lat2) / 2))
+    return 6371 * math.hypot(x, math.radians(lat2 - lat1))
 
 
 @app.get("/api/place")

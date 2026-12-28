@@ -102,8 +102,8 @@ def ring_centroid(points):
     return (area / 2, cx / (3 * area), cy / (3 * area)) if area else (0.0, *points[0])
 
 
-def read_centroids(raw):
-    """(lat, lon) of the largest ring of every polygon in a shapefile."""
+def read_polygons(raw):
+    """The rings of every polygon in a shapefile, each a list of (lon, lat)."""
     out, pos = [], 100
     while pos < len(raw):
         length = struct.unpack(">i", raw[pos + 4:pos + 8])[0] * 2
@@ -112,26 +112,36 @@ def read_centroids(raw):
         starts = list(struct.unpack(f"<{parts}i", rec[44:44 + 4 * parts])) + [count]
         xy = struct.unpack(f"<{2 * count}d", rec[44 + 4 * parts:44 + 4 * parts + 16 * count])
         points = list(zip(xy[::2], xy[1::2]))
-        _, lon, lat = max((ring_centroid(points[a:b]) for a, b in zip(starts, starts[1:])), key=lambda r: abs(r[0]))
-        out.append((round(lat, 3), round(lon, 3)))
+        out.append([points[a:b] for a, b in zip(starts, starts[1:])])
         pos += 8 + length
     return out
 
 
-def match_districts(districts):
-    """Add lat/lon to each ICRISAT district by matching its name within its state in the boundary file."""
+def centroid(rings):
+    """(lat, lon) of a polygon's largest ring."""
+    _, lon, lat = max(map(ring_centroid, rings), key=lambda r: abs(r[0]))
+    return round(lat, 3), round(lon, 3)
+
+
+def district_shapes():
+    """Names and rings of the districts in the boundary file."""
     with zipfile.ZipFile(download(FIGSHARE + SHAPE_FILE, "icrisat_districts.zip")) as z:
-        rows, centers = read_dbf(z.read("dld_modified_2.dbf")), read_centroids(z.read("dld_modified_2.shp"))
+        return read_dbf(z.read("dld_modified_2.dbf")), read_polygons(z.read("dld_modified_2.shp"))
+
+
+def match_districts(districts):
+    """Add lat, lon and boundary number to each ICRISAT district by matching its name within its state."""
+    rows, polygons = district_shapes()
     clean = lambda s: re.sub("[^a-z]", "", re.sub(r"\(.*?\)|/.*", "", s.lower()))  # noqa: E731
     known = {}
-    for row, center in zip(rows, centers):
-        known.setdefault(clean(row["NAME1"]), {})[clean(row["NAME2"])] = center
+    for number, (row, rings) in enumerate(zip(rows, polygons)):
+        known.setdefault(clean(row["NAME1"]), {})[clean(row["NAME2"])] = (*centroid(rings), number)
     found = []
     for d in districts.itertuples():
         names = known.get(clean(d.state), {})
         close = difflib.get_close_matches(clean(d.county), names, 1, 0.75)
-        found.append(names[close[0]] if close else (None, None))
-    return districts.assign(lat=[f[0] for f in found], lon=[f[1] for f in found])
+        found.append(names[close[0]] if close else (None, None, None))
+    return districts.assign(lat=[f[0] for f in found], lon=[f[1] for f in found], shape=[f[2] for f in found])
 
 
 # ----------------------------- NASA POWER weather -----------------------------

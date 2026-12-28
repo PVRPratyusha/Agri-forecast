@@ -64,7 +64,7 @@ def test_weather_failure_is_reported(client, monkeypatch):
 
 
 def test_pages_and_static_files(client):
-    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/api/country/india"):
+    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/api/country/india", "/api/map/us"):
         assert client.get(path).status_code == 200
 
 
@@ -91,3 +91,28 @@ def test_india_winter_crops_use_the_previous_autumn():
                          for y in (2000, 2001) for m in range(1, 13)])
     row = india.season_weather(long, (11, 3)).set_index("year").loc[2001]
     assert row["tavg_p11"] == 200011 and row["tavg_m03"] == 200103
+
+
+def test_nearest_place(client):
+    def near(country, lat, lon):
+        return client.get("/api/nearest", query_string={"country": country, "lat": lat, "lon": lon})
+    assert near("india", 30.9, 75.86).get_json()["place"] == "IN171"  # Ludhiana
+    assert near("us", 42.03, -93.62).get_json()["place"] == "19169"  # Ames, in Story County
+    assert near("india", 42.03, -93.62).get_json()["place"] is None
+    assert near("us", "nan", 0).status_code == 400
+
+
+def test_map_values_match_the_place_page(client):
+    for country in web.COUNTRIES:
+        # Read both through the API: the order of crops must survive the trip to the browser
+        shown_map = client.get(f"/api/map/{country}").get_json()
+        crops, places = shown_map["crops"], shown_map["places"]
+        assert crops == list(client.get(f"/api/country/{country}").get_json()["crops"])
+        spec = web.read(country, "index")["crops"]
+        for place in list(places)[::400]:
+            data = client.get("/api/place", query_string={"country": country, "state": places[place][1], "place": place})
+            for c in data.get_json()["crops"]:
+                if country == "us" and not spec[c["crop"]]["ph"][0] <= 6.5 <= spec[c["crop"]]["ph"][1]:
+                    continue  # the page lowers the map value for soil pH itself
+                shown = places[place][3][crops.index(c["crop"])]
+                assert shown == (None if c["score"] is None else pytest.approx(c["score"], abs=0.006))

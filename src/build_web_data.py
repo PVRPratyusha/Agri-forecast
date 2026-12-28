@@ -3,6 +3,8 @@
 Reads data/processed/ (written by data_prep.py and india.py) and writes web/stats/<country>/:
     index.json     states and places, and per crop: climate of good seasons, weather effects, backtest,
                    national yields
+    centers.json   location of every place, to find the one nearest to a visitor
+    map.json       outline of every place and how well each crop does there
     <STATE>.json   per place: location, climate for each crop's season, yearly yields
 
 Usage:
@@ -10,8 +12,11 @@ Usage:
 """
 import io
 import json
+import math
 import re
+import sys
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -19,12 +24,15 @@ import requests
 
 import crop_model as cm
 import india
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
+import app as site  # noqa: E402
 from data_prep import CROPS, NOAA_ELEMENTS, PROCESSED_DIR, RAW_DIR, ROOT, download_noaa, parse_noaa
 from live import STATE_NAMES
 
 OUT = ROOT / "web" / "stats"
 COUNTIES_URL = ("https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/"
                 "2020_Gaz_counties_national.zip")  # 2020 codes, like NOAA and NASS
+COUNTY_SHAPES_URL = "https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_county_20m.zip"
 FIRST_YIELD_YEAR = 1990  # keeps the files small; the statistics use every year
 
 
@@ -39,6 +47,66 @@ def season_climates(monthly, season, n_seasons=10):
                                              cold=("cold", "min"))
     years = years[years["n"] == length].reset_index().sort_values(["fips", "year"])
     return years.groupby("fips").tail(n_seasons).groupby("fips")[["temp", "rain", "cold"]].mean()
+
+
+# ----------------------------- map outlines -----------------------------
+
+def albers(lat1, lat2, lat0, lon0):
+    """Equal-area conic projection, the usual choice for maps of a single country."""
+    rad = math.radians
+    n = (math.sin(rad(lat1)) + math.sin(rad(lat2))) / 2
+    c = math.cos(rad(lat1)) ** 2 + 2 * n * math.sin(rad(lat1))
+    rho = lambda lat: math.sqrt(c - 2 * n * math.sin(rad(lat))) / n  # noqa: E731
+
+    def project(lon, lat):
+        angle = n * rad((lon - 360 if lon - lon0 > 180 else lon) - lon0)
+        return rho(lat) * math.sin(angle), rho(lat) * math.cos(angle) - rho(lat0)
+    return project
+
+
+def svg_paths(polygons, width):
+    """Fit projected polygons {id: rings} into `width` whole units and return ({id: SVG path}, height)."""
+    points = [p for rings in polygons.values() for ring in rings for p in ring]
+    left, top = min(p[0] for p in points), min(p[1] for p in points)
+    scale = width / (max(p[0] for p in points) - left)
+    paths = {}
+    for key, rings in polygons.items():
+        out = []
+        for ring in rings:
+            snapped = [(round((x - left) * scale), round((y - top) * scale)) for x, y in ring]
+            steps = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(snapped, snapped[1:]) if a != b]
+            if len(steps) > 2:
+                out.append(f"M{snapped[0][0]} {snapped[0][1]}l" + " ".join(f"{x} {y}" for x, y in steps[:-1]) + "z")
+        if not out:  # smaller than the grid, such as an independent city: keep it visible as a small square
+            x, y = snapped[0]
+            out.append(f"M{x - 2} {y - 2}h4v4h-4z")
+        paths[key] = "".join(out)
+    return paths, math.ceil((max(p[1] for p in points) - top) * scale)
+
+
+def us_shapes(places):
+    with zipfile.ZipFile(india.download(COUNTY_SHAPES_URL, "census_county_shapes_2020.zip")) as z:
+        rows = india.read_dbf(z.read("cb_2020_us_county_20m.dbf"))
+        polygons = india.read_polygons(z.read("cb_2020_us_county_20m.shp"))
+    lower48, alaska = albers(29.5, 45.5, 37.5, -96), albers(55, 65, 50, -154)
+    shapes = {}
+    for row, rings in zip(rows, polygons):
+        if row["STUSPS"] in ("HI", "PR"):  # no NOAA county climate
+            continue
+        if row["STUSPS"] == "AK":  # smaller, in the empty corner below California
+            ring_points = [[(x * 0.35 - 0.30, y * 0.35 + 0.22) for x, y in (alaska(*p) for p in r)] for r in rings]
+        else:
+            ring_points = [[lower48(*p) for p in r] for r in rings]
+        shapes[row["GEOID"]] = ring_points
+    return shapes
+
+
+def india_shapes(places):
+    """District outlines keyed by place; those with no yield data keep a number as key and are drawn blank."""
+    project = albers(12, 28, 22, 80)
+    ids = dict(zip(places["shape"].astype(int), places["fips"]))
+    return {ids.get(i, str(i)): [[project(*p) for p in ring] for ring in rings]
+            for i, rings in enumerate(india.district_shapes()[1])}
 
 
 def us_inputs():
@@ -96,7 +164,7 @@ def crop_summary(name):
         d = drivers["drivers"]
         out.update(rows=drivers["rows"], places=drivers["locations"], years=drivers["years"],
                    r2=round(drivers["r2"], 3), tested=len(d), effects=[
-                       {"month": e.month, "variable": e.variable, "effect": round(e.effect, 2),
+                       {"month": e.month, "variable": e.variable, "effect": round(e.effect, 2), "min": round(e.low, 1), "max": round(e.high, 1),
                         "low": round(e.ci_low, 2), "high": round(e.ci_high, 2)}
                        for e in d[d["significant"]].head(4).itertuples()])
     if test and len(test["predictions"]) >= 900:  # fewer forecasts say too little about accuracy
@@ -128,7 +196,7 @@ def write(path, value):
     path.write_text(json.dumps(clean(value), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
 
 
-def build(country, monthly, places, crops, state_names):
+def build(country, monthly, places, crops, state_names, shapes):
     data = pd.concat([load_rows(s["file"], c) for c, s in crops.items()], ignore_index=True)
     stats = cm.CropModel(data.dropna(subset=["temp", "rain"])).stats
     national = pd.read_csv(PROCESSED_DIR / "national_yields.csv")
@@ -162,12 +230,29 @@ def build(country, monthly, places, crops, state_names):
                 "crops": {c: {"expected": last5(by_place[p.fips, c]), "yields": series(by_place[p.fips, c])}
                           for c in crops if (p.fips, c) in by_place}} for p in group.itertuples()}})
     write(OUT / country / "index.json", index)
+
+    def value(fips, crop):
+        """What the map shows: climate match in the US (the page adds soil pH), yield against the average
+        district in India."""
+        if country == "us":
+            return round(site.score(climates[crop].loc[fips].tolist(), index["crops"][crop], index["crops"][crop]["ph"][0], False), 2)
+        own = by_place.get((fips, crop))
+        mean = index["crops"][crop]["expected"]
+        return round(last5(own)[0] / mean[0], 2) if own is not None and own["year"].max() >= mean[1] else None
+
+    write(OUT / country / "centers.json", [[p.fips, p.lat, p.lon] for p in places.itertuples() if p.fips in shapes])
+    paths, height = svg_paths(shapes, 2000)
+    names = {p.fips: [p.county, re.sub(r"\W+", "-", p.state)] for p in places.itertuples()}
+    write(OUT / country / "map.json", {
+        "size": [2000, height], "crops": list(crops), "blank": [d for k, d in paths.items() if k not in names],
+        "places": {k: [*names[k], paths[k], [value(k, c) for c in crops]] for k in names if k in paths}})
     print(f"{country}: {len(crops)} crops, {len(index['states'])} states, {len(places)} places")
 
 
 def main():
-    build("us", *us_inputs())
-    build("india", *india_inputs())
+    us, ind = us_inputs(), india_inputs()
+    build("us", *us, us_shapes(us[1]))
+    build("india", *ind, india_shapes(ind[1]))
 
 
 if __name__ == "__main__":

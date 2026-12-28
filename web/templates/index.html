@@ -1,35 +1,42 @@
 {% extends "base.html" %}
 {% block hero %}
-<h1>Which crop suits this place, and how does weather change its yield?</h1>
-<form id="filters" class="filters" onsubmit="return false">
-  <fieldset class="toggle"><legend>Country</legend>
+<div class="top">
+  <h1>What grows best <span id="where">near you</span>?</h1>
+  <fieldset class="toggle"><legend class="sr">Country</legend>
     <label><input type="radio" name="country" value="india" checked><span>India</span></label>
     <label><input type="radio" name="country" value="us"><span>United States</span></label>
   </fieldset>
-  <label>State<select id="state"></select></label>
-  <label><span id="place-label">District</span><select id="place"></select></label>
-  <label class="us-only">Soil pH<input id="ph" type="number" min="3" max="10" step="0.1" value="6.5"></label>
-  <label class="check us-only"><input id="irrigated" type="checkbox"> Irrigated</label>
-</form>
+</div>
+<p id="error" class="error" role="alert" hidden></p>
+<div class="stage">
+  <div class="mapbox">
+    <form id="find" class="find" role="search">
+      <input id="search" list="places" autocomplete="off" aria-label="Find your district" placeholder="Find your district">
+      <datalist id="places"></datalist>
+      <button type="button" id="locate">Use my location</button>
+    </form>
+    <svg id="map" role="img" aria-label="Map. Use the search box to choose a place by keyboard."></svg>
+    <div id="tip" class="tip" hidden></div>
+    <div class="scale"><span id="scale-name"></span><i></i><span class="ends"><span>Lower</span><span>Higher</span></span></div>
+  </div>
+  <div class="answer" aria-live="polite">
+    <p id="place-name" class="place">Loading…</p>
+    <p id="headline" class="headline"></p>
+    <div id="cards" class="cards"></div>
+    <button type="button" id="more" class="quiet"></button>
+    <label id="soil" class="soil" hidden>Soil pH <input id="ph" type="range" min="4" max="9" step="0.1" value="6.5"><output id="ph-out">6.5</output></label>
+    <div id="weather" class="week"></div>
+  </div>
+</div>
 {% endblock %}
 {% block main %}
-<p id="error" class="error" role="alert" hidden></p>
-
-<section aria-labelledby="h-weather"><h2 id="h-weather">Weather this week <small>live</small></h2>
-  <div id="weather" aria-live="polite"></div></section>
-
-<section aria-labelledby="h-crops"><h2 id="h-crops">Best crops for <span id="place-name"></span></h2>
-  <p class="note" id="ranking"></p>
-  <div id="crops"></div></section>
-
-<section aria-labelledby="h-detail"><h2 id="h-detail"><span class="crop-name"></span> in detail</h2>
-  <p id="expected" class="lead"></p>
-  <p id="soil" class="note"></p>
-  <div class="grid">
-    <div class="panel"><h3 id="t-yield">Yield by year</h3><div id="c-yield"></div></div>
-    <div class="panel"><h3>National yield, kg per hectare</h3><div id="c-national"></div><p class="note" id="n-national"></p></div>
-    <div class="panel"><h3>What weather does to yield</h3><div id="effects"></div></div>
-    <div class="panel"><h3>How accurate is this?</h3><div id="accuracy"></div></div>
-  </div></section>
+<section class="lab">
+  <div role="tablist" aria-label="Explore this crop" class="tabs">
+    <button type="button" role="tab" id="tab-if" aria-controls="panel" aria-selected="true">What if the weather changes?</button>
+    <button type="button" role="tab" id="tab-past" aria-controls="panel" aria-selected="false" tabindex="-1">Past yields</button>
+    <button type="button" role="tab" id="tab-trust" aria-controls="panel" aria-selected="false" tabindex="-1">Can I trust this?</button>
+  </div>
+  <div id="panel" role="tabpanel" aria-labelledby="tab-if" tabindex="0"></div>
+</section>
 {% endblock %}
 {% block scripts %}<script src="/app.js"></script>{% endblock %}
