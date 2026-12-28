@@ -4,6 +4,8 @@
 
 Agri Forecast shows which crops suit a place, what yield to expect, and how weather changes that yield. It covers 3,141 US counties and 311 Indian districts, using public data.
 
+**Live site:** https://fleet-mercury-od0j09o.tmp.now
+
 ## Problem
 
 Farmers choose a crop months before they know its yield. The data that could help is public, but it is spread across many agencies in formats that don't join. This project joins it and tests how accurate the resulting yield estimates are.
