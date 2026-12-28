@@ -480,6 +480,11 @@ def crop_drivers(crop):
 
 
 @st.cache_data(show_spinner=False)
+def crop_backtest(crop):
+    return cm.backtest(crop)
+
+
+@st.cache_data(show_spinner=False)
 def load_warehouses():
     path = PROCESSED_DIR / "warehouses.csv"
     return pd.read_csv(path, dtype={"fips": str}) if path.exists() else None
@@ -1204,6 +1209,7 @@ def render_plan():
             start = st.date_input("Start date (planting, or green-up / bloom for fruit crops)",
                                   value=datetime.date.today())
             name = st.text_input("Plan name (optional)", placeholder=f"{crop.title()} - north field")
+        accuracy_card(crop)
 
     with right:
         with st.container(border=True):
@@ -1412,19 +1418,20 @@ def loss_section_html(crop, fips, state):
             f"losses in {esc(profile['name'])}, {lo}-{hi}. What caused them (USDA RMA):</p>" + bullets(items))
 
 
-def driver_sentences(drivers, top=3, alpha=0.01):
+def driver_sentences(drivers, top=3):
     """Plain sentences for the strongest statistically significant weather effects on yield."""
     if drivers is None or drivers["drivers"].empty:
         return []
     out = []
-    for d in drivers["drivers"][drivers["drivers"]["p"] < alpha].head(top).itertuples():
+    for d in drivers["drivers"][drivers["drivers"]["significant"]].head(top).itertuples():
         if d.variable == "temperature":
             article = "An" if d.month[0] in "AEIOU" else "A"
             cause = f"{article} {d.month} 1°C warmer than normal"
         else:
             cause = f"1 inch (25 mm) more rain than normal in {d.month}"
         direction = "higher" if d.effect > 0 else "lower"
-        out.append(f"{cause} goes with about <b>{abs(d.effect):.1f}% {direction}</b> yield.")
+        out.append(f"{cause} goes with about <b>{abs(d.effect):.1f}% {direction}</b> yield "
+                   f"(95% range {d.ci_low:+.1f}% to {d.ci_high:+.1f}%).")
     return out
 
 
@@ -1440,9 +1447,57 @@ def drivers_html(crop, drivers):
                 if drivers["r2"] < 0.1 else "moderate")
     return (bullets(sentences) +
             f"<p class='muted'>Measured from {drivers['rows']:,} {unit}-years in {drivers['locations']:,} "
-            f"{where}, {lo}-{hi} (USDA NASS yields + NOAA weather). Only effects that pass a significance test "
-            f"(p &lt; 0.01) are shown. Weather explains about {max(drivers['r2'], 0):.0%} of the year-to-year "
+            f"{where}, {lo}-{hi} (USDA NASS yields + NOAA weather). Only effects that stay significant "
+            f"(p &lt; 0.01) after correcting for testing many months are shown. Weather explains about {max(drivers['r2'], 0):.0%} of the year-to-year "
             f"swings when tested on years the model did not see, so its pull is {strength}.</p>")
+
+
+ACCURACY_COLORS = dict(zip(cm.BACKTEST_METHODS, CLUSTER_COLORS))
+
+
+def accuracy_chart(by_year):
+    """Average forecast error per test year for the weather model and the two baselines."""
+    fig = go.Figure()
+    for method, name in cm.BACKTEST_METHODS.items():
+        fig.add_trace(go.Scatter(x=by_year["year"], y=by_year[f"{method}_mape"], mode="lines", name=name,
+                                 line=dict(color=ACCURACY_COLORS[method], width=2),
+                                 hovertemplate=f"{name}: %{{y:.1f}}%<extra></extra>"))
+    fig.update_layout(
+        height=260, paper_bgcolor="white", plot_bgcolor="white",
+        font=dict(family="Inter, sans-serif", color=INK_SECONDARY, size=12),
+        margin=dict(l=10, r=10, t=30, b=10), hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color=INK, size=11)),
+        xaxis=dict(gridcolor=GRID, linecolor=GRID),
+        yaxis=dict(title="Average error (%)", gridcolor=GRID, zeroline=False, rangemode="tozero"),
+        hoverlabel=dict(bgcolor="white", font=dict(color=INK)),
+    )
+    return fig
+
+
+def accuracy_card(crop):
+    """'How accurate is this?': the backtest, for crops with enough county records to judge."""
+    with st.container(border=True):
+        st.markdown("<h3 style='color: #2E5A31;'>How accurate is this?</h3>", unsafe_allow_html=True)
+        with st.spinner("Loading..."):
+            result = crop_backtest(crop)
+        if result is None or len(result["predictions"]) < 1000:
+            st.markdown(f"<p class='muted'>There are too few {esc(crop)} records to measure this reliably. "
+                        "Treat the expected yield as a rough guide.</p>", unsafe_allow_html=True)
+            return
+        overall, by_year = result["overall"], result["by_year"]
+        first, last = by_year["year"].min(), by_year["year"].max()
+        st.markdown(f"<p class='muted'><b>In simple words:</b> the 5-year average used for your expected yield missed "
+                    f"the real county yield by <b>{overall['average_mape']:.1f}%</b> on average in {first}-{last}. "
+                    f"Following the long-term trend missed by {overall['trend_mape']:.1f}%, and adding the season's "
+                    f"weather missed by {overall['weather_mape']:.1f}%.</p>", unsafe_allow_html=True)
+        st.plotly_chart(accuracy_chart(by_year), use_container_width=True, config={"displayModeBar": False})
+        st.caption(f"{len(result['predictions']):,} county forecasts, each made using only earlier years. The weather "
+                   "line also uses that season's actual monthly weather, which is known only once the season is over.")
+        with st.expander("Show the numbers"):
+            table = by_year[["year", "n"] + [f"{m}_mape" for m in cm.BACKTEST_METHODS]].round(1)
+            table.columns = ["Year", "Forecasts"] + [f"{name} (%)" for name in cm.BACKTEST_METHODS.values()]
+            st.dataframe(table, hide_index=True, use_container_width=True,
+                         column_config={"Year": st.column_config.NumberColumn(format="%d")})
 
 
 # Questions farmers ask when bad weather is coming, answered like the freezer question
