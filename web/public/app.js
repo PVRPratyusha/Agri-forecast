@@ -2,9 +2,6 @@ const $ = id => document.getElementById(id);
 const START = {india: ["Punjab", "Ludhiana", "rice"], us: ["IA", "Story County", "corn"]};
 const TWIN = {corn: "maize", maize: "corn"};  // the same crop under each country's name
 const PLURAL = {sugarbeets: "sugar beets", soybean: "soybeans", groundnut: "groundnuts", chickpea: "chickpeas"};
-const TINT = {corn: "#ffe9a0", maize: "#ffe9a0", wheat: "#fbe3b4", rice: "#e3f0d3", "pearl millet": "#efe8c8", sorghum: "#f9d9c8", mustard: "#fff0a8", cotton: "#e8e3f5", chickpea: "#f7e6c6",
-  groundnut: "#f6dfc0", soybean: "#e2f1cb", sugarbeets: "#f6dde4", sugarcane: "#e6f2c4", carrots: "#ffdfc2", lettuce: "#daf2cc", apples: "#ffd9d9", oranges: "#ffe0b8", peaches: "#ffdccb",
-  strawberries: "#ffd6da", blueberries: "#dbe2fb", raspberries: "#fbd6e4"};
 const named = c => PLURAL[c] || c;
 const icon = c => `<svg viewBox="0 0 64 64"><use href="/crops.svg#${(c === "maize" ? "corn" : c).replace(" ", "-")}"/></svg>`;
 const RAMP = ["#2f5795", "#2f7fae", "#36a5b0", "#6cc7a0", "#b9e08a", "#fff0a0"];  // dim to bright on navy
@@ -128,7 +125,6 @@ function showAnswer() {
   $("what").textContent = named(crop);
   $("where").textContent = "in " + place.name;
   document.title = `${cap(named(crop))} in ${place.name} · Agri Forecast`;
-  $("answer").style.setProperty("--tint", TINT[crop]);
   if ($("art").dataset.crop !== crop) { $("art").innerHTML = icon(crop); $("art").dataset.crop = crop; }
   $("place-name").textContent = label(id);
   $("headline").textContent = verdict(c.score);
