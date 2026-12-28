@@ -12,6 +12,7 @@ import app as web  # noqa: E402
 import build_web_data as build  # noqa: E402
 import crop_model as cm  # noqa: E402
 import india  # noqa: E402
+import nutrition  # noqa: E402
 
 LUDHIANA = {"country": "india", "state": "Punjab", "place": "IN171"}
 
@@ -64,7 +65,7 @@ def test_weather_failure_is_reported(client, monkeypatch):
 
 
 def test_pages_and_static_files(client):
-    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/api/country/india", "/api/map/us"):
+    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/crops.svg", "/api/country/india", "/api/map/us", "/api/nutrition"):
         assert client.get(path).status_code == 200
 
 
@@ -116,3 +117,16 @@ def test_map_values_match_the_place_page(client):
                     continue  # the page lowers the map value for soil pH itself
                 shown = places[place][3][crops.index(c["crop"])]
                 assert shown == (None if c["score"] is None else pytest.approx(c["score"], abs=0.006))
+
+
+def test_every_crop_has_a_picture_and_nutrition_facts(client):
+    pictures, food = client.get("/crops.svg").get_data(as_text=True), client.get("/api/nutrition").get_json()
+    for country in web.COUNTRIES:
+        for crop in web.read(country, "index")["crops"]:
+            assert f'id="{"corn" if crop == "maize" else crop.replace(" ", "-")}"' in pictures
+            assert crop == "cotton" or (food[crop]["kcal"] > 0 and food[crop]["grams"] > 0)
+
+
+def test_nutrition_is_a_share_of_the_daily_value():
+    facts = nutrition.facts({"1008": 47.0, "1162": 45.0, "1003": 5.0})
+    assert facts == {"kcal": 47.0, "percent": {"Protein": 10.0, "Vitamin C": 50.0}}  # unmeasured nutrients are left out

@@ -84,6 +84,11 @@ def map_data(country):
     return cached(read(country, "map"), 86400)
 
 
+@app.get("/api/nutrition")
+def nutrition():
+    return cached(json.loads((STATS / "nutrition.json").read_text(encoding="utf-8")), 86400)
+
+
 @app.get("/api/nearest")
 def nearest():
     """The place whose centre is closest to a position, or null when it is over 150 km away."""

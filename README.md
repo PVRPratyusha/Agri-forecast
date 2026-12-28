@@ -2,9 +2,9 @@
 
 [![tests](https://github.com/PVRPratyusha/Agri-forecast/actions/workflows/tests.yml/badge.svg)](https://github.com/PVRPratyusha/Agri-forecast/actions/workflows/tests.yml)
 
-Agri Forecast shows which crops suit a place, what yield to expect, and how weather changes that yield. It covers 3,141 US counties and 311 Indian districts, using public data.
+Agri Forecast shows which crops suit a place, what yield to expect, how weather changes that yield, and what nutrition the crop provides. It covers 3,141 US counties and 311 Indian districts, using public data.
 
-**Live site:** https://fleet-mercury-od0j09o.tmp.now
+**Live site:** https://agri-forecast-app.vercel.app
 
 ## Problem
 
@@ -42,8 +42,9 @@ Each year from 2010 to 2025 was estimated using a model fitted only on earlier y
 **Website (US and India).** The data is included, so no key is needed.
 
 ```bash
-pip install -r web/requirements.txt
-python web/app.py          # http://localhost:5001
+python3 -m venv venv
+venv/bin/pip install -r web/requirements.txt
+venv/bin/python web/app.py          # http://localhost:5001
 ```
 
 **Streamlit app (US).** The first run downloads the data and needs a [free NASS key](https://quickstats.nass.usda.gov/api).
@@ -61,7 +62,7 @@ pytest
 
 **Deploy the website** for free on Vercel: `cd web && npx vercel --prod`
 
-**Update the website's data** after running the Streamlit app once: `python src/india.py && python src/build_web_data.py`
+**Update the website's data** after running the Streamlit app once: `venv/bin/python src/india.py && venv/bin/python src/build_web_data.py`
 
 ## Project structure
 
@@ -70,7 +71,7 @@ pytest
 | `src/data_prep.py`, `src/india.py` | Download, clean and join US and India data |
 | `src/crop_model.py` | Crop ranking, weather effects and accuracy test |
 | `src/backtest.py` | Print the accuracy results by year |
-| `src/build_web_data.py` | Prepare the website's data |
+| `src/build_web_data.py`, `src/nutrition.py` | Prepare the website's data |
 | `Application/app.py` | Streamlit app |
 | `web/` | Flask website |
 | `tests/` | Tests, using synthetic data |
@@ -84,4 +85,4 @@ pytest
 
 ## Data sources
 
-[USDA NASS](https://quickstats.nass.usda.gov/api), [USDA AMS](https://www.ams.usda.gov/services/warehouse/approved-storage-warehouses), [USDA RMA](https://www.rma.usda.gov/tools-reports/summary-of-business/cause-loss), [NOAA nClimDiv](https://www.ncei.noaa.gov/pub/data/cirs/climdiv/), [NOAA ACIS](https://www.rcc-acis.org/docs_webservices.html), [National Weather Service](https://www.weather.gov/documentation/services-web-api), [US Census Bureau](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/), [ICRISAT](https://doi.org/10.6084/m9.figshare.19615764), [NASA POWER](https://power.larc.nasa.gov/), [FAOSTAT](https://www.fao.org/faostat/en/#data/QCL), [Open-Meteo](https://open-meteo.com/)
+[USDA NASS](https://quickstats.nass.usda.gov/api), [USDA AMS](https://www.ams.usda.gov/services/warehouse/approved-storage-warehouses), [USDA RMA](https://www.rma.usda.gov/tools-reports/summary-of-business/cause-loss), [NOAA nClimDiv](https://www.ncei.noaa.gov/pub/data/cirs/climdiv/), [NOAA ACIS](https://www.rcc-acis.org/docs_webservices.html), [National Weather Service](https://www.weather.gov/documentation/services-web-api), [US Census Bureau](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/), [ICRISAT](https://doi.org/10.6084/m9.figshare.19615764), [NASA POWER](https://power.larc.nasa.gov/), [FAOSTAT](https://www.fao.org/faostat/en/#data/QCL), [USDA FoodData Central](https://fdc.nal.usda.gov/), [Open-Meteo](https://open-meteo.com/)

@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block hero %}
 <div class="top">
-  <h1>What grows best <span id="where">near you</span>?</h1>
+  <h1>Can I grow <span id="what">rice</span> <span id="where">near me</span>?</h1>
   <fieldset class="toggle"><legend class="sr">Country</legend>
     <label><input type="radio" name="country" value="india" checked><span>India</span></label>
     <label><input type="radio" name="country" value="us"><span>United States</span></label>
   </fieldset>
 </div>
 <p id="error" class="error" role="alert" hidden></p>
+<div id="picker" class="picker" role="group" aria-label="Choose a crop"></div>
 <div class="stage">
   <div class="mapbox">
     <form id="find" class="find" role="search">
@@ -19,24 +20,30 @@
     <div id="tip" class="tip" hidden></div>
     <div class="scale"><span id="scale-name"></span><i></i><span class="ends"><span>Lower</span><span>Higher</span></span></div>
   </div>
-  <div class="answer" aria-live="polite">
-    <p id="place-name" class="place">Loading…</p>
-    <p id="headline" class="headline"></p>
-    <div id="cards" class="cards"></div>
-    <button type="button" id="more" class="quiet"></button>
+  <div id="answer" class="answer">
+    <div id="art" class="art" aria-hidden="true"></div>
+    <div role="status"><p id="place-name" class="place">Loading…</p><p id="headline" class="headline"></p><p id="fit"></p></div>
+    <button type="button" id="better" class="better" hidden></button>
     <label id="soil" class="soil" hidden>Soil pH <input id="ph" type="range" min="4" max="9" step="0.1" value="6.5"><output id="ph-out">6.5</output></label>
-    <div id="weather" class="week"></div>
+    <button type="button" id="fix" class="fix" hidden></button>
+    <dl class="facts">
+      <div><dt id="yield-name">Expected yield</dt><dd id="yield"></dd></div>
+      <div><dt>Growing season</dt><dd id="season"></dd></div>
+    </dl>
+    <p id="spots-name" class="label"></p><div id="spots" class="spots"></div>
+    <p id="weather" class="weather"></p>
   </div>
 </div>
 {% endblock %}
 {% block main %}
 <section class="lab">
   <div role="tablist" aria-label="Explore this crop" class="tabs">
-    <button type="button" role="tab" id="tab-if" aria-controls="panel" aria-selected="true">What if the weather changes?</button>
+    <button type="button" role="tab" id="tab-food" aria-controls="panel" aria-selected="true">Nutrition</button>
+    <button type="button" role="tab" id="tab-if" aria-controls="panel" aria-selected="false" tabindex="-1">Change the weather</button>
     <button type="button" role="tab" id="tab-past" aria-controls="panel" aria-selected="false" tabindex="-1">Past yields</button>
     <button type="button" role="tab" id="tab-trust" aria-controls="panel" aria-selected="false" tabindex="-1">Can I trust this?</button>
   </div>
-  <div id="panel" role="tabpanel" aria-labelledby="tab-if" tabindex="0"></div>
+  <div id="panel" role="tabpanel" aria-labelledby="tab-food" tabindex="0"></div>
 </section>
 {% endblock %}
 {% block scripts %}<script src="/app.js"></script>{% endblock %}

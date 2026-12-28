@@ -1,5 +1,12 @@
 const $ = id => document.getElementById(id);
-const START = {india: ["Punjab", "Ludhiana"], us: ["IA", "Story County"]};
+const START = {india: ["Punjab", "Ludhiana", "rice"], us: ["IA", "Story County", "corn"]};
+const TWIN = {corn: "maize", maize: "corn"};  // the same crop under each country's name
+const PLURAL = {sugarbeets: "sugar beets", soybean: "soybeans", groundnut: "groundnuts", chickpea: "chickpeas"};
+const TINT = {corn: "#ffe9a0", maize: "#ffe9a0", wheat: "#fbe3b4", rice: "#e3f0d3", "pearl millet": "#efe8c8", sorghum: "#f9d9c8", mustard: "#fff0a8", cotton: "#e8e3f5", chickpea: "#f7e6c6",
+  groundnut: "#f6dfc0", soybean: "#e2f1cb", sugarbeets: "#f6dde4", sugarcane: "#e6f2c4", carrots: "#ffdfc2", lettuce: "#daf2cc", apples: "#ffd9d9", oranges: "#ffe0b8", peaches: "#ffdccb",
+  strawberries: "#ffd6da", blueberries: "#dbe2fb", raspberries: "#fbd6e4"};
+const named = c => PLURAL[c] || c;
+const icon = c => `<svg viewBox="0 0 64 64"><use href="/crops.svg#${(c === "maize" ? "corn" : c).replace(" ", "-")}"/></svg>`;
 const RAMP = ["#73508a", "#a05583", "#c26a63", "#e79a45", "#f6c431", "#ffe894"];  // dim to bright on aubergine
 const country = () => document.querySelector("[name=country]:checked").value;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -7,7 +14,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const num = (v, d = 0) => v.toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
 const amount = v => num(v, v < 200 ? 1 : 0);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let index, map, names, place, id, crop, picked = false, all = false, tab = "if", ticket = 0, shapes = {};
+let index, map, food, names, place, id, crop, tab = "food", ticket = 0, shapes = {};
+let grams = null, nutrient = null;  // the nutrition tab: portion size and the ring that is open
 let effect = 0, change = null;  // the weather slider: which month, and how far from normal
 
 async function get(url) {
@@ -45,13 +53,13 @@ function drawMap() {
 function paintMap() {
   for (const k in shapes) shapes[k].style.fill = shade(valueOf(k));
   $("ring").setAttribute("d", map.places[id]?.[2] || "");
-  $("scale-name").textContent = country() === "us" ? `${cap(crop)}: how well it matches` : `${cap(crop)}: yield against the average district`;
+  $("scale-name").textContent = country() === "us" ? `${cap(named(crop))}: how well it matches` : `${cap(named(crop))}: yield against the average district`;
 }
 $("map").onpointermove = e => {
   const k = e.target.dataset?.id, tip = $("tip");
   if (!k || e.pointerType === "touch") { tip.hidden = true; return; }
   const v = valueOf(k), box = $("map").parentElement.getBoundingClientRect();
-  tip.innerHTML = `<b>${esc(label(k))}</b><br>${cap(crop)}: ${v === null ? "not grown recently" : versus(v)}`;
+  tip.innerHTML = `<b>${esc(label(k))}</b><br>${cap(named(crop))}: ${v === null ? "not grown recently" : versus(v)}`;
   tip.hidden = false;
   const x = e.clientX - box.left, y = e.clientY - box.top;
   tip.style.left = Math.min(Math.max(8, x - tip.offsetWidth / 2), box.width - tip.offsetWidth - 8) + "px";
@@ -92,56 +100,116 @@ async function loadPlace() {
     const data = await get("/api/place?" + q);
     if (mine !== ticket) return;  // a newer choice was made while this one loaded
     fail(); place = data;
-    if (!picked) crop = place.crops[0].crop;
     change = null; effect = 0;
     show();
   } catch (e) { if (mine === ticket) fail("Could not load this place. " + e.message); }
 }
 function show() { showAnswer(); paintMap(); showPanel(); }
-function showAnswer() {
-  const us = country() === "us", best = place.crops[0], c = place.crops.find(c => c.crop === crop);
-  $("where").textContent = "in " + place.name;
-  $("place-name").textContent = label(id);
-  if (us && c === best && c.score < 0.3) $("headline").textContent = "None of these crops is a strong match";
-  else if (c === best && c.score !== null) $("headline").innerHTML = `${us ? "Best match" : "Strongest crop"}: <b>${cap(crop)}</b>, ${us ? Math.round(c.score * 100) + "%" : versus(c.score)}`;
-  else $("headline").innerHTML = c.score === null ? `<b>${cap(crop)}</b> is not grown here recently` : `<b>${cap(crop)}</b>: ${versus(c.score)}`;
-  const known = place.crops.filter(c => c.score !== null), shown = all ? place.crops : (known.length ? known : place.crops).slice(0, 3);
-  if (!shown.includes(c)) shown.push(c);
-  $("cards").innerHTML = shown.map(c => {
-    const s = index.crops[c.crop], w = c.score === null ? 0 : us ? c.score * 100 : Math.min(c.score / 2 * 100, 100);
-    return `<button type="button" class="card" data-crop="${c.crop}" aria-pressed="${c.crop === crop}">
-      <span class="name">${cap(c.crop)}</span><span class="yield">${amount(c.expected[0])} <small>${s.unit}</small></span>
-      <span class="fill"><i style="width:${w}%;background:${shade(c.score)}"></i></span>
-      <span class="sub">${c.score === null ? "Not grown here recently" : versus(c.score)}${s.group ? ` · ${s.group.split(" ")[0].toLowerCase()} crop` : ""}</span></button>`;
-  }).join("");
-  $("more").textContent = all ? "Show fewer crops" : `Show all ${place.crops.length} crops`;
-  $("more").setAttribute("aria-expanded", all);
+function verdict(v) {
+  if (v === null) return "Not grown here lately";
+  const steps = country() === "us" ? [[0.75, "Yes, a great fit"], [0.5, "Yes, a good fit"], [0.3, "Maybe, a fair fit"], [0, "Not a natural fit"]]
+    : [[1.25, "Yes, it thrives here"], [0.95, "Yes, it does well"], [0.7, "Yes, with lower yields"], [0, "It struggles here"]];
+  return steps.find(([least]) => v >= least)[1];
 }
-$("cards").onclick = e => { const b = e.target.closest("[data-crop]"); if (!b) return;
-  crop = b.dataset.crop; picked = true; change = null; effect = 0; show(); $("cards").querySelector(`[data-crop="${crop}"]`).focus(); };
-$("more").onclick = () => { all = !all; showAnswer(); };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function seasonBar([from, to]) {
+  const on = m => from <= to ? m >= from && m <= to : m >= from || m <= to, all = MONTHS.every((_, i) => on(i + 1));
+  return `<span class="year" aria-hidden="true">${MONTHS.map((m, i) => `<i class="${on(i + 1) ? "on" : ""}">${m[0]}</i>`).join("")}</span><span class="${all ? "" : "sr"}">${all ? "All year" : `${MONTHS[from - 1]} to ${MONTHS[to - 1]}`}</span>`;
+}
+function topSpots() {  // the best place in each state, then the best three of those
+  const best = {};
+  for (const k in map.places) { const v = valueOf(k), s = map.places[k][1]; if (v !== null && !(best[s]?.[1] >= v)) best[s] = [k, v]; }
+  return Object.values(best).sort((a, b) => b[1] - a[1]).slice(0, 3);
+}
+function showAnswer() {
+  const us = country() === "us", best = place.crops[0], c = place.crops.find(c => c.crop === crop), s = index.crops[crop];
+  $("what").textContent = named(crop);
+  $("where").textContent = "in " + place.name;
+  document.title = `${cap(named(crop))} in ${place.name} · Agri Forecast`;
+  $("answer").style.setProperty("--tint", TINT[crop]);
+  if ($("art").dataset.crop !== crop) { $("art").innerHTML = icon(crop); $("art").dataset.crop = crop; }
+  $("place-name").textContent = label(id);
+  $("headline").textContent = verdict(c.score);
+  $("fit").textContent = c.score === null ? "This district has no recent harvest on record." : us ? `The climate and soil are a ${versus(c.score)}.` : `Yields are ${versus(c.score)}.`.replace("about average", "about average for India");
+  $("better").hidden = best === c || best.score === null;
+  if (!$("better").hidden) { $("better").innerHTML = `${icon(best.crop)}<span>Best here: <b>${cap(named(best.crop))}</b>, ${versus(best.score)}</span>`; $("better").dataset.crop = best.crop; }
+  const [low, high] = s.ph, ph = +$("ph").value, target = ph < low ? low : high;
+  $("fix").hidden = !us || (ph >= low && ph <= high);
+  $("fix").innerHTML = `${cap(named(crop))} need${/s$/.test(named(crop)) ? "" : "s"} ${ph > high ? "more acidic" : "less acidic"} soil. <b>Try pH ${target.toFixed(1)}</b>`;
+  $("fix").dataset.ph = target;
+  $("yield-name").textContent = c.basis === "country" ? "National average" : c.basis === "state" ? `Average in ${index.states[map.places[id][1]].name}` : c.score === null ? `Average up to ${c.expected[2]}` : "Expected yield";
+  $("yield").innerHTML = `<b>${amount(c.expected[0])}</b> ${s.unit}`;
+  $("season").innerHTML = seasonBar(s.season);
+  $("spots-name").textContent = us ? "Where it fits best" : "Where it yields most";
+  $("spots").innerHTML = topSpots().map(([k]) => `<button type="button" data-id="${k}">${esc(map.places[k][0].replace(/ \/.*/, ""))}, ${esc(us ? map.places[k][1] : index.states[map.places[k][1]].name)}</button>`).join("");
+  $("picker").querySelectorAll("button").forEach(b => {  // the small bar is how well each crop does here
+    const v = place.crops.find(c => c.crop === b.dataset.crop).score, bar = b.querySelector("i");
+    b.setAttribute("aria-pressed", b.dataset.crop === crop);
+    b.title = v === null ? "Not grown here lately" : cap(versus(v));
+    bar.style.width = `${v === null ? 0 : us ? v * 100 : Math.min(v / 2 * 100, 100)}%`; bar.style.background = shade(v);
+  });
+}
+function pick(next) { crop = next; change = null; effect = 0; grams = null; nutrient = null; show(); }
+function drawPicker() {
+  $("picker").innerHTML = map.crops.map(c => `<button type="button" data-crop="${c}">${icon(c)}<span>${cap(named(c))}</span><span class="fill"><i></i></span></button>`).join("");
+}
+$("picker").onclick = e => { const b = e.target.closest("[data-crop]"); if (b && place) pick(b.dataset.crop); };
+function centerPick() { const b = $("picker").querySelector(`[data-crop="${crop}"]`); $("picker").scrollLeft = b.offsetLeft - ($("picker").clientWidth - b.offsetWidth) / 2; }
+$("better").onclick = () => { pick($("better").dataset.crop); centerPick(); };
+$("fix").onclick = () => { $("ph").value = $("fix").dataset.ph; $("ph").oninput(); loadPlace(); };
+$("spots").onclick = e => { const b = e.target.closest("[data-id]"); if (b) choose(b.dataset.id); };
 $("ph").oninput = () => { $("ph-out").textContent = (+$("ph").value).toFixed(1); if (place) paintMap(); };
 $("ph").onchange = loadPlace;
 
 async function loadWeather() {
   const q = query().toString(), box = $("weather");
-  box.innerHTML = '<p class="sub">Loading weather…</p>';
+  box.textContent = "Loading weather…";
   let html;
   try {
-    const w = await get("/api/weather?" + q), wettest = Math.max(10, ...w.days.map(d => d.rain));
+    const w = await get("/api/weather?" + q);
     const day = d => new Date(d + "T12:00").toLocaleDateString("en-US", {weekday: "short"});
     const wet = w.days.filter(d => d.rain >= 1);
     const alerts = w.alerts?.length ? ` <b class="alert">${w.alerts.map(esc).join(", ")}</b>` : country() === "us" && w.alerts === null ? " Alerts could not be checked." : "";
-    html = `<p><b>${Math.round(w.now.temp)}°C now.</b> ${wet.length ? `Rain on ${wet.length === 7 ? "every day this week" : wet.map(d => day(d.date)).join(", ")}.` : "No rain expected this week."}${alerts}</p><ol>` +
-      w.days.map(d => `<li><span class="drop" title="${num(d.rain, 1)} mm rain"><i style="height:${d.rain >= 0.1 ? Math.max(d.rain / wettest * 100, 6) : 0}%"></i></span><b>${Math.round(d.high)}°</b><span>${day(d.date)}</span><span class="sr">${num(d.rain, 1)} mm rain</span></li>`).join("") + "</ol>";
-  } catch (e) { html = `<p class="sub">${esc(e.message)}</p>`; }
+    html = `<b>${Math.round(w.now.temp)}°C now.</b> ${wet.length ? `Rain ${wet.length === 7 ? "every day this week" : "on " + wet.map(d => day(d.date)).join(", ")}.` : "No rain expected this week."}${alerts}`;
+  } catch (e) { html = esc(e.message); }
   if (q === query().toString()) box.innerHTML = html;
 }
 
-/* ---------- the three tabs ---------- */
+/* ---------- the tabs ---------- */
+const HELPS = {Protein: "builds and repairs muscle", Fiber: "keeps digestion regular", Iron: "helps blood carry oxygen", Calcium: "builds bones and teeth", Magnesium: "helps muscles and nerves work",
+  Potassium: "helps control blood pressure", Zinc: "supports the immune system and healing", "Vitamin A": "supports eyesight and the immune system", "Vitamin C": "helps wounds heal and the body absorb iron",
+  "Vitamin K": "helps blood clot", Folate: "helps the body make new cells", "Vitamin B6": "helps the body use protein"};
 const PANELS = {
+  food(el) {
+    const f = food[crop];
+    if (!f) { el.innerHTML = `<p class="big-note">${cap(named(crop))} is grown for its fiber, not as food.</p>`; return; }
+    if (grams === null) grams = f.grams;
+    const top = Object.entries(f.percent).sort((a, b) => b[1] - a[1]).slice(0, 6).filter(([, v]) => v >= 1), size = v => v < 10 ? num(v, v % 1 ? 1 : 0) : num(Math.round(v));
+    if (!top.some(([n]) => n === nutrient)) nutrient = top[0]?.[0];
+    el.innerHTML = `<div class="food"><div>
+      <p class="kcal"><b id="kcal"></b> calories</p>
+      <label class="slide"><span id="portion"></span><input id="grams" type="range" min="${f.grams / 4}" max="${f.grams * 3}" step="${f.grams / 20}" value="${grams}"></label>
+      <p class="sides"><span>Smaller</span><span>Bigger</span></p></div>
+      <div>${top.length ? `<div class="rings">${top.map(([n]) => `<button type="button" data-n="${n}"><span class="ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><circle class="arc" cx="40" cy="40" r="34" pathLength="100" transform="rotate(-90 40 40)"/></svg><b></b></span>${n}</button>`).join("")}</div>
+      <p id="helps" class="helps" role="status"></p>` : '<p class="big-note">Sugar gives energy, but almost no vitamins, minerals, protein or fiber.</p>'}</div></div>
+      <p class="fine">For ${f.food}. ${top.length ? "Rings show the share of an adult's daily need (FDA daily values). " : ""}Source: USDA FoodData Central.</p>`;
+    const update = () => {
+      const k = grams / 100, times = grams / f.grams;
+      $("kcal").textContent = num(Math.round(f.kcal * k));
+      $("portion").innerHTML = Math.abs(times - 1) < 0.02 ? `<b>${cap(f.serving)}</b>${/ g /.test(f.serving) ? "" : ` (${size(grams)} g)`}` : `<b>${size(grams)} g</b>${/ g /.test(f.serving) ? "" : ` (${f.serving} is ${size(f.grams)} g)`}`;
+      el.querySelectorAll("[data-n]").forEach(b => {
+        const v = f.percent[b.dataset.n] * k;
+        b.querySelector("b").textContent = Math.round(v) + "%"; b.querySelector(".arc").style.strokeDasharray = `${Math.min(v, 100)} 100`;
+        b.setAttribute("aria-pressed", b.dataset.n === nutrient);
+      });
+      if (top.length) $("helps").innerHTML = `<b>${nutrient}</b> ${HELPS[nutrient]}.`;
+    };
+    $("grams").oninput = () => { grams = +$("grams").value; update(); };
+    el.querySelector(".rings")?.addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (b) { nutrient = b.dataset.n; update(); } });
+    update();
+  },
   if(el, c, s) {
-    if (!s.effects.length) { el.innerHTML = `<p class="big-note">No single month shows a clear effect on ${crop}.</p>`; return; }
+    if (!s.effects.length) { el.innerHTML = `<p class="big-note">No single month shows a clear effect on ${named(crop)}.</p>`; return; }
     const e = s.effects[effect], heat = e.variable === "temperature", month = e.month.replace(" (previous year)", "");
     if (change === null) change = heat ? Math.min(1, e.max) : Math.max(-1, e.min);
     el.innerHTML = `<div class="if"><div>
@@ -149,7 +217,7 @@ const PANELS = {
       <label class="slide"><span id="if-label"></span><input id="if-range" type="range" min="${e.min}" max="${e.max}" step="0.1" value="${change}"></label>
       <p class="sides"><span>${heat ? "Cooler" : "Drier"}</span><span>${heat ? "Warmer" : "Wetter"}</span></p></div>
       <div class="result"><p id="if-big" class="big"></p><p id="if-text"></p></div></div>
-      <p class="fine">An average pattern across the country. ${s.r2 > 0.005 ? `Monthly weather explains only about ${Math.round(s.r2 * 100)}% of yearly swings in ${crop}.` : `Monthly weather alone does not predict ${crop} yield well.`}</p>`;
+      <p class="fine">An average pattern across the country. ${s.r2 > 0.005 ? `Monthly weather explains only about ${Math.round(s.r2 * 100)}% of yearly swings in ${named(crop)}.` : `Monthly weather alone does not predict ${named(crop)} yield well.`}</p>`;
     const update = () => {
       const pct = e.effect * change, d = Math.abs(change);
       $("if-label").innerHTML = heat ? `${month} is <b>${d < 0.05 ? "normal" : `${d.toFixed(1)}°C ${change > 0 ? "warmer" : "cooler"}`}</b>` : `${month} has <b>${d < 0.05 ? "normal rain" : `${Math.round(d * 25.4)} mm ${change > 0 ? "more" : "less"} rain`}</b>`;
@@ -162,16 +230,16 @@ const PANELS = {
     update();
   },
   past(el, c, s) {
-    if (c.yields.length < 2) { el.innerHTML = `<p class="big-note">No yearly records of ${crop} here since 1990.</p>`; return; }
+    if (c.yields.length < 2) { el.innerHTML = `<p class="big-note">No yearly records of ${named(crop)} here since 1990.</p>`; return; }
     const mean = a => a.reduce((t, p) => t + p[1], 0) / a.length, long = c.yields.length >= 12;
     const pct = long ? Math.round((mean(c.yields.slice(-5)) / mean(c.yields.slice(0, 5)) - 1) * 100) : 0;
     const where = {place: place.name, state: index.states[map.places[id][1]].name, country: "the country"}[c.basis];
-    el.innerHTML = `<p class="big-note">${long ? `${cap(crop)} yield in ${esc(where)} is <b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}%</b> since the early ${c.yields[0][0]}s.`.replace(/early (\d{3})\ds/, (m, d) => `${c.yields[0][0] % 10 < 4 ? "early" : "late"} ${d}0s`) : `${cap(crop)} yield in ${esc(where)}`}</p><div id="line"></div><p class="fine">${s.unit}, ${c.yields[0][0]} to ${c.yields.at(-1)[0]}. Move along the line to see each year.</p>`;
+    el.innerHTML = `<p class="big-note">${long ? `${cap(named(crop))} yield in ${esc(where)} is <b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}%</b> since the early ${c.yields[0][0]}s.`.replace(/early (\d{3})\ds/, (m, d) => `${c.yields[0][0] % 10 < 4 ? "early" : "late"} ${d}0s`) : `${cap(named(crop))} yield in ${esc(where)}`}</p><div id="line"></div><p class="fine">${s.unit}, ${c.yields[0][0]} to ${c.yields.at(-1)[0]}. Move along the line to see each year.</p>`;
     lineChart($("line"), c.yields);
   },
   trust(el, c, s) {
     const a = s.accuracy;
-    if (!a) { el.innerHTML = `<p class="big-note">There are too few ${crop} records to test. Treat this as a rough guide.</p>`; return; }
+    if (!a) { el.innerHTML = `<p class="big-note">There are too few ${named(crop)} records to test. Treat this as a rough guide.</p>`; return; }
     const rows = [["5-year average", a.overall.average, "used on this page"], ["Long-term trend", a.overall.trend, ""], ["Trend + weather", a.overall.weather, ""]];
     const worst = Math.max(...rows.map(r => r[1]));
     el.innerHTML = `<p class="big-note">Our yield estimate is usually off by about <b>${Math.round(a.overall.average)}%</b>.</p>
@@ -215,16 +283,17 @@ function lineChart(el, points) {
 async function loadCountry() {
   const c = country();
   try {
-    const [i, m] = await Promise.all([get("/api/country/" + c), get("/api/map/" + c)]);
+    const [i, m, n] = await Promise.all([get("/api/country/" + c), get("/api/map/" + c), food || get("/api/nutrition")]);
     if (c !== country()) return;
-    index = i; map = m; picked = false; all = false;
+    index = i; map = m; food = n; grams = null; nutrient = null;
+    crop = [crop, TWIN[crop], START[c][2]].find(k => k in index.crops);  // keep the chosen crop if this country grows it
     const word = c === "india" ? "district" : "county";
     $("search").placeholder = `Find your ${word}`; $("search").setAttribute("aria-label", `Find your ${word}`);
     $("soil").hidden = c !== "us";
     names = {};
     for (const k in map.places) names[label(k).toLowerCase()] = k;
     $("places").innerHTML = Object.keys(map.places).map(k => `<option value="${esc(label(k))}">`).join("");
-    drawMap();
+    drawMap(); drawPicker(); centerPick();
     choose(Object.keys(map.places).find(k => map.places[k][1] === START[c][0] && map.places[k][0] === START[c][1]));
   } catch (e) { fail("Could not load the data. " + e.message); }
 }
