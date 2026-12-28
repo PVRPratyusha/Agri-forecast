@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}How it works · Agri Forecast{% endblock %}
+{% block main %}
+<h1>How it works</h1>
+<p class="lead">Slow work happens once, on a computer. The website only reads the results and adds today's weather.</p>
+
+<h2>1. From public data to the website</h2>
+<ol class="flow">
+  <li><h3>Collect</h3><p><b>US:</b> county yields from USDA NASS, monthly weather from NOAA.</p>
+    <p><b>India:</b> district yields from ICRISAT, monthly weather from NASA POWER.</p><p><b>Both:</b> national yields from FAOSTAT.</p></li>
+  <li><h3>Clean and join</h3><p>Fix codes and units, drop missing and placeholder values, then match each yield to the weather of its own growing season.</p></li>
+  <li><h3>Analyze</h3><p>Find each crop's good climate, measure weather effects, and test accuracy on past years.</p></li>
+  <li><h3>Save</h3><p>Write the results as small files: one per state.</p></li>
+  <li><h3>Serve</h3><p>A Flask app on Vercel reads those files when you pick a place.</p></li>
+</ol>
+
+<h2>2. When you pick a place</h2>
+<ol class="flow">
+  <li><h3>You choose</h3><p>Country, state, and district or county. In the US, also soil pH.</p></li>
+  <li><h3>Match crops</h3><p><b>US:</b> the last 10 seasons are compared with each crop's good seasons.</p><p><b>India:</b> the district's own yields are compared with the average district.</p></li>
+  <li><h3>Get live weather</h3><p>Open-Meteo gives the 7-day forecast. In the US, the National Weather Service adds alerts.</p></li>
+  <li><h3>Show results</h3><p>Ranked crops, past yields, weather effects and accuracy.</p></li>
+</ol>
+
+<h2>3. How accuracy is tested</h2>
+<ol class="flow">
+  <li><h3>Hide a year</h3><p>For example, pretend 2012 has not happened.</p></li>
+  <li><h3>Learn from earlier years</h3><p>Fit each place's yield trend and the effect of weather using only the years before it.</p></li>
+  <li><h3>Estimate the year</h3><p>Trend, adjusted for that season's actual weather.</p></li>
+  <li><h3>Compare</h3><p>Measure the miss against two simple methods: the trend alone and the 5-year average.</p></li>
+  <li><h3>Repeat</h3><p>Do this for every test year and average the misses.</p></li>
+</ol>
+
+<h2>What to keep in mind</h2>
+<ul>
+  <li>India's district yields end in 2017, the last year in this copy of the database. National yields run to 2024.</li>
+  <li>India uses a different ranking because the climate match hardly tracks yield there, probably because of irrigation.</li>
+  <li>Accuracy is for estimates made at the end of a season, when its weather is known. It is not a forecast at planting.</li>
+  <li>Weather improves the estimate slightly for US corn. For Indian crops, the simple 5-year average is about as good or better.</li>
+  <li>Weather effects treat places as independent, so their ranges are narrower than they should be.</li>
+  <li>Soil pH ranges are general guide values. Ask a local extension office before you decide what to plant.</li>
+</ul>
+{% endblock %}

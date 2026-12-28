@@ -254,7 +254,7 @@ class Clustering:
 
 def expected_yield(data, crop, fips, state, years=5):
     """Average yield over the last few years for the county, else the state, else all US locations."""
-    df = data[data["crop"] == crop]
+    df = data[(data["crop"] == crop) & (data["yield"] > 0)]  # zeros are placeholders, see _yield_weather
     for label, subset in ((f"your county", df[df["fips"] == fips]), (f"{state}", df[df["state"] == state]),
                           ("US locations", df)):
         if not subset.empty:
@@ -335,6 +335,9 @@ def growth_stage(progress):
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                "October", "November", "December"]
 RAIN_STEP = 25.4  # report rain effects per inch (25.4 mm)
+MIN_TREND_YEARS = 8  # years a location needs before its yield trend is used
+RIDGE_ALPHAS = np.logspace(-2, 3, 12)
+BACKTEST_METHODS = {"weather": "Trend + weather", "trend": "Trend only", "average": "5-year average"}
 
 
 def _month_label(period):
@@ -343,20 +346,12 @@ def _month_label(period):
     return f"{name} (previous year)" if period[0] == "p" else name
 
 
-def weather_drivers(crop, min_rows=40):
-    """Which months' temperature and rainfall move this crop's yield, from the merged NASS + NOAA data.
+def _yield_weather(crop):
+    """Final yields with complete monthly weather for one crop: (rows, location key, weather columns).
 
-    Yield is expressed as % above or below each location's own linear trend, which removes technology
-    gains and fixed differences between places. Weather is expressed as the difference from that
-    location's average for the month. For every month in the crop's season and both variables, a
-    least-squares slope gives the % yield change per +1 deg C or per +1 inch of rain, with its
-    correlation and p-value. A ridge regression on all months, cross-validated by holding out whole
-    years, measures how much of the year-to-year swing in yield the weather explains.
+    Zero yields are dropped. NASS has 499 for corn and 94 for wheat, all in 1998-2009 and mostly between
+    normal years in counties that usually yield about 100 bu/acre, so they are placeholders, not failures.
     """
-    from scipy import stats
-    from sklearn.linear_model import RidgeCV
-    from sklearn.model_selection import GroupKFold, cross_val_score
-
     path = PROCESSED_DIR / f"{crop}_yield_weather.csv"
     if not path.exists():
         return None
@@ -365,17 +360,59 @@ def weather_drivers(crop, min_rows=40):
     key = "fips" if "fips" in df.columns and df["fips"].notna().any() else "state"
     weather = [c for c in df.columns if c.startswith(("tavg_", "pcpn_"))]
     df = df.dropna(subset=weather + ["yield"])
+    return df[df["yield"] > 0], key, weather
 
-    # Yield anomaly against each location's own trend (locations with at least 8 years)
+
+def fit_trends(df, key):
+    """Least-squares yield trend per location: mean year, mean yield, slope per year and years on record."""
+    g = df.groupby(key)
+    trends = g.agg(year_mean=("year", "mean"), yield_mean=("yield", "mean"), n=("year", "size"))
+    year_c = df["year"] - df[key].map(trends["year_mean"])
+    yield_c = df["yield"] - df[key].map(trends["yield_mean"])
+    trends["slope"] = (year_c * yield_c).groupby(df[key]).sum() / (year_c ** 2).groupby(df[key]).sum()
+    return trends
+
+
+def trend_yield(df, key, trends):
+    """Each row's yield according to its location's trend line (extrapolates to years outside the fit)."""
+    t = trends.reindex(df[key])
+    return pd.Series(t["yield_mean"].to_numpy() + t["slope"].to_numpy() * (df["year"].to_numpy() - t["year_mean"].to_numpy()),
+                     index=df.index)
+
+
+def yield_anomaly(df, key, trends):
+    """Yield as % above or below the location's trend; NaN where the trend line is not positive."""
+    fitted = trend_yield(df, key, trends)
+    return (df["yield"] / fitted.where(fitted > 0) - 1) * 100
+
+
+def weather_drivers(crop, min_rows=40, alpha=0.01):
+    """Which months' temperature and rainfall move this crop's yield, from the merged NASS + NOAA data.
+
+    Yield is expressed as % above or below each location's own linear trend, which removes technology
+    gains and fixed differences between places. Weather is expressed as the difference from that
+    location's average for the month. For every month in the crop's season and both variables, a
+    least-squares slope gives the % yield change per +1 deg C or per +1 inch of rain, with its 95%
+    confidence interval, correlation and p-value. One test is run per month and variable, so p-values
+    get a Benjamini-Hochberg correction and `significant` marks those with an adjusted p below `alpha`.
+    A ridge regression on all months, cross-validated by holding out whole years, measures how much of
+    the year-to-year swing in yield the weather explains. For forecast accuracy see `backtest`.
+    """
+    from scipy import stats
+    from sklearn.linear_model import RidgeCV
+    from sklearn.model_selection import GroupKFold, cross_val_score
+
+    loaded = _yield_weather(crop)
+    if loaded is None:
+        return None
+    df, key, weather = loaded
+
+    # Yield anomaly against each location's own trend (locations with at least MIN_TREND_YEARS years)
     counts = df.groupby(key)["year"].transform("size")
-    df = df[counts >= 8].copy()
+    df = df[counts >= MIN_TREND_YEARS].copy()
     if len(df) < min_rows:
         return {"rows": len(df), "drivers": pd.DataFrame(), "r2": None, "key": key}
-    year_c = df["year"] - df.groupby(key)["year"].transform("mean")
-    yield_c = df["yield"] - df.groupby(key)["yield"].transform("mean")
-    slope = (year_c * yield_c).groupby(df[key]).transform("sum") / (year_c ** 2).groupby(df[key]).transform("sum")
-    fitted = df.groupby(key)["yield"].transform("mean") + slope * year_c
-    df["anomaly"] = (df["yield"] / fitted - 1) * 100
+    df["anomaly"] = yield_anomaly(df, key, fit_trends(df, key))
     df = df[np.isfinite(df["anomaly"])]
 
     anomalies = df[weather] - df.groupby(key)[weather].transform("mean")
@@ -386,21 +423,87 @@ def weather_drivers(crop, min_rows=40):
         fit = stats.linregress(x, df["anomaly"])
         rows.append({"variable": "rain" if var == "pcpn" else "temperature", "period": period,
                      "month": _month_label(period), "column": col,
-                     "effect": fit.slope, "r": fit.rvalue, "p": fit.pvalue, "n": len(x),
+                     "effect": fit.slope, "ci_low": fit.slope - 1.96 * fit.stderr,
+                     "ci_high": fit.slope + 1.96 * fit.stderr, "r": fit.rvalue, "p": fit.pvalue, "n": len(x),
                      # Middle 90% of the anomalies the slope was fitted on; outside it a straight line is unreliable
                      "low": float(x.quantile(0.05)), "high": float(x.quantile(0.95))})
     drivers = pd.DataFrame(rows)
+    drivers["p_adj"] = stats.false_discovery_control(drivers["p"], method="bh")
+    drivers["significant"] = drivers["p_adj"] < alpha
     drivers = drivers.reindex(drivers["r"].abs().sort_values(ascending=False).index).reset_index(drop=True)
 
     # Out-of-sample share of yield swings explained by the weather (whole years held out)
     folds = min(5, df["year"].nunique())
-    r2 = cross_val_score(RidgeCV(alphas=np.logspace(-2, 3, 12)), anomalies.to_numpy(), df["anomaly"].to_numpy(),
+    r2 = cross_val_score(RidgeCV(alphas=RIDGE_ALPHAS), anomalies.to_numpy(), df["anomaly"].to_numpy(),
                          groups=df["year"].to_numpy(), cv=GroupKFold(n_splits=folds), scoring="r2")
     return {"rows": len(df), "locations": df[key].nunique(), "years": (int(df["year"].min()), int(df["year"].max())),
             "drivers": drivers, "r2": float(np.mean(r2)), "key": key}
 
 
-def season_effects(drivers, monthly, season_year, planted, top=4, alpha=0.01):
+def backtest(crop, first_test_year=2010, min_train_rows=30):
+    """Forecast each year from `first_test_year` on, using only earlier years, and score the forecasts.
+
+    For test year Y, each location's yield trend and average monthly weather, and the ridge regression
+    from weather anomalies to yield anomalies, are fitted on years before Y. The forecast is
+    trend(Y) x (1 + predicted anomaly). It uses the weather observed during season Y, so it measures an
+    end-of-season estimate made before NASS publishes, not a forecast at planting time.
+
+    Two baselines are scored on exactly the same location-years: the trend alone, and the average of the
+    location's last 5 years (what `expected_yield` returns). Locations need MIN_TREND_YEARS earlier years.
+    Returns {"predictions", "by_year", "overall", "unit"}, or None when no year can be tested.
+    """
+    from sklearn.linear_model import RidgeCV
+
+    loaded = _yield_weather(crop)
+    if loaded is None:
+        return None
+    df, key, weather = loaded
+
+    parts = []
+    for year in sorted(y for y in df["year"].unique() if y >= first_test_year):
+        train = df[df["year"] < year]
+        if len(train) < min_train_rows:
+            continue
+        trends = fit_trends(train, key)
+        trends = trends[trends["n"] >= MIN_TREND_YEARS]
+        train = train[train[key].isin(trends.index)]
+        test = df[(df["year"] == year) & df[key].isin(trends.index)]
+
+        normals = train.groupby(key)[weather].mean()
+        target = yield_anomaly(train, key, trends)
+        train, target = train[target.notna()], target[target.notna()]
+        trend = trend_yield(test, key, trends)
+        test, trend = test[trend > 0], trend[trend > 0]
+        if len(train) < min_train_rows or test.empty:
+            continue
+
+        x_train = train[weather].to_numpy() - normals.reindex(train[key]).to_numpy()
+        x_test = test[weather].to_numpy() - normals.reindex(test[key]).to_numpy()
+        predicted = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_train, target.to_numpy()).predict(x_test)
+
+        # Same rule as expected_yield: the 5 years up to the location's latest record
+        last = train.groupby(key)["year"].transform("max")
+        recent = train[train["year"] > last - 5].groupby(key)["yield"].mean()
+        parts.append(pd.DataFrame({
+            "location": test[key].to_numpy(), "state": test["state"].to_numpy(), "year": year,
+            "actual": test["yield"].to_numpy(), "weather": trend.to_numpy() * (1 + predicted / 100),
+            "trend": trend.to_numpy(), "average": test[key].map(recent).to_numpy()}))
+    if not parts:
+        return None
+
+    predictions = pd.concat(parts, ignore_index=True)
+    errors = pd.DataFrame({"year": predictions["year"]})
+    for method in BACKTEST_METHODS:
+        miss = (predictions[method] - predictions["actual"]).abs()
+        errors[f"{method}_mae"] = miss
+        errors[f"{method}_mape"] = miss / predictions["actual"] * 100
+    by_year = errors.groupby("year").mean()
+    by_year.insert(0, "n", errors.groupby("year").size())
+    return {"predictions": predictions, "by_year": by_year.reset_index(),
+            "overall": errors.drop(columns="year").mean().to_dict(), "unit": df["unit"].iloc[0]}
+
+
+def season_effects(drivers, monthly, season_year, planted, top=4):
     """Apply the strongest significant drivers to a planting's observed weather at a county.
 
     `monthly` is NOAA county data (year, month, temp, rain); `season_year` is the year the crop is
@@ -410,7 +513,7 @@ def season_effects(drivers, monthly, season_year, planted, top=4, alpha=0.01):
     if drivers is None or drivers["drivers"].empty or monthly.empty:
         return []
     out = []
-    for _, d in drivers["drivers"][drivers["drivers"]["p"] < alpha].head(top).iterrows():
+    for _, d in drivers["drivers"][drivers["drivers"]["significant"]].head(top).iterrows():
         month = int(d["period"][1:])
         year = season_year - 1 if d["period"][0] == "p" else season_year
         if (year, month) < (planted.year, planted.month):

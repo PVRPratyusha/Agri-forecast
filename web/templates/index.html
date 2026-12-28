@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Which crop suits this place, and how does weather change its yield?</h1>
+<form id="filters" class="filters" onsubmit="return false">
+  <fieldset class="toggle"><legend>Country</legend>
+    <label><input type="radio" name="country" value="india" checked><span>India</span></label>
+    <label><input type="radio" name="country" value="us"><span>United States</span></label>
+  </fieldset>
+  <label>State<select id="state"></select></label>
+  <label><span id="place-label">District</span><select id="place"></select></label>
+  <label class="us-only">Soil pH<input id="ph" type="number" min="3" max="10" step="0.1" value="6.5"></label>
+  <label class="check us-only"><input id="irrigated" type="checkbox"> Irrigated</label>
+</form>
+<p id="error" class="error" role="alert" hidden></p>
+
+<section aria-labelledby="h-weather"><h2 id="h-weather">Weather this week <small>live</small></h2>
+  <div id="weather" aria-live="polite"></div></section>
+
+<section aria-labelledby="h-crops"><h2 id="h-crops">Best crops for <span id="place-name"></span></h2>
+  <p class="note" id="ranking"></p>
+  <div id="crops"></div></section>
+
+<section aria-labelledby="h-detail"><h2 id="h-detail"><span class="crop-name"></span> in detail</h2>
+  <p id="expected" class="lead"></p>
+  <p id="soil" class="note"></p>
+  <div class="grid">
+    <div class="panel"><h3 id="t-yield">Yield by year</h3><div id="c-yield"></div></div>
+    <div class="panel"><h3>National yield, kg per hectare</h3><div id="c-national"></div><p class="note" id="n-national"></p></div>
+    <div class="panel"><h3>What weather does to yield</h3><div id="effects"></div></div>
+    <div class="panel"><h3>How accurate is this?</h3><div id="accuracy"></div></div>
+  </div></section>
+{% endblock %}
+{% block scripts %}<script src="/app.js"></script>{% endblock %}
