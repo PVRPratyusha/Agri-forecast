@@ -135,7 +135,7 @@ def place_data():
             rank = round(own["expected"][0] / spec["expected"][0], 3) if recent else None
         crops.append({"crop": crop, "score": rank,
                       "expected": source["expected"], "basis": "place" if own else "state" if in_state else "country",
-                      "yields": source.get("yields") or []})
+                      "yields": source.get("yields") or [], "climate": place["climate"][crop]})
     crops.sort(key=lambda c: -1 if c["score"] is None else c["score"], reverse=True)
     return cached({"name": place["name"], "crops": crops}, 86400)
 

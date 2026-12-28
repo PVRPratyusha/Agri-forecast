@@ -65,7 +65,7 @@ def test_weather_failure_is_reported(client, monkeypatch):
 
 
 def test_pages_and_static_files(client):
-    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/crops.svg", "/api/country/india", "/api/map/us", "/api/nutrition"):
+    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/crops.svg", "/icons.svg", "/api/country/india", "/api/map/us", "/api/nutrition"):
         assert client.get(path).status_code == 200
 
 
@@ -130,3 +130,19 @@ def test_every_crop_has_a_picture_and_nutrition_facts(client):
 def test_nutrition_is_a_share_of_the_daily_value():
     facts = nutrition.facts({"1008": 47.0, "1162": 45.0, "1003": 5.0})
     assert facts == {"kcal": 47.0, "percent": {"Protein": 10.0, "Vitamin C": 50.0}}  # unmeasured nutrients are left out
+
+
+def test_yield_comparison_covers_every_crop():
+    """Each crop needs state and country yields for the same latest years, so no comparison is empty."""
+    for country in web.COUNTRIES:
+        index = web.read(country, "index")
+        for crop, spec in index["crops"].items():
+            latest = spec["average"][-1][0]
+            assert latest == spec["expected"][2] and spec["average"][0][0] <= latest - 9, crop
+            assert set(spec["states"]) & set(index["states"]) and any(s[-1][0] == latest for s in spec["states"].values()), crop
+            assert len(spec["national"]) > 1 or crop == "pearl millet"  # FAOSTAT has no pearl millet series
+
+
+def test_yearly_average_is_per_year():
+    rows = pd.DataFrame({"year": [2020, 2020, 2021], "yield": [10.0, 20.0, 40.0]})
+    assert build.yearly(rows) == [[2020, 15.0], [2021, 40.0]]

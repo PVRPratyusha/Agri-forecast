@@ -7,7 +7,7 @@ const TINT = {corn: "#ffe9a0", maize: "#ffe9a0", wheat: "#fbe3b4", rice: "#e3f0d
   strawberries: "#ffd6da", blueberries: "#dbe2fb", raspberries: "#fbd6e4"};
 const named = c => PLURAL[c] || c;
 const icon = c => `<svg viewBox="0 0 64 64"><use href="/crops.svg#${(c === "maize" ? "corn" : c).replace(" ", "-")}"/></svg>`;
-const RAMP = ["#73508a", "#a05583", "#c26a63", "#e79a45", "#f6c431", "#ffe894"];  // dim to bright on aubergine
+const RAMP = ["#2f5795", "#2f7fae", "#36a5b0", "#6cc7a0", "#b9e08a", "#fff0a0"];  // dim to bright on navy
 const country = () => document.querySelector("[name=country]:checked").value;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -16,7 +16,9 @@ const amount = v => num(v, v < 200 ? 1 : 0);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let index, map, food, names, place, id, crop, tab = "food", ticket = 0, shapes = {};
 let grams = null, nutrient = null;  // the nutrition tab: portion size and the ring that is open
-let effect = 0, change = null;  // the weather slider: which month, and how far from normal
+let effect = 0, change = null;  // the weather slider: which month (-1 is the whole season), and how far from normal
+let warmer = 0, wetter = 0;  // whole season: °C and % away from normal
+let span = 1, rival = "";  // the yield comparison: how many years, and a state the visitor adds
 
 async function get(url) {
   const r = await fetch(url);
@@ -34,7 +36,7 @@ function valueOf(i) {
   return v * Math.exp(-((gap / 0.5) ** 2));  // the soil part of the match, as in web/app.py
 }
 function shade(v) {
-  if (v === null || v === undefined) return "#442850";
+  if (v === null || v === undefined) return "#1b3358";
   const t = country() === "us" ? v : (v - 0.4) / 1.4;  // India: 0.4x to 1.8x the average district
   return RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(t * RAMP.length)))];
 }
@@ -79,8 +81,8 @@ $("find").onsubmit = e => {
 };
 $("locate").onclick = () => {
   if (!navigator.geolocation) return fail("This browser cannot share your location.");
-  $("locate").textContent = "Finding you…";
-  const done = () => $("locate").textContent = "Use my location";
+  const text = $("locate").querySelector("span"), done = () => text.textContent = "Use my location";
+  text.textContent = "Finding you…";
   navigator.geolocation.getCurrentPosition(async p => {
     try {
       const near = await get(`/api/nearest?country=${country()}&lat=${p.coords.latitude.toFixed(2)}&lon=${p.coords.longitude.toFixed(2)}`);
@@ -100,7 +102,7 @@ async function loadPlace() {
     const data = await get("/api/place?" + q);
     if (mine !== ticket) return;  // a newer choice was made while this one loaded
     fail(); place = data;
-    change = null; effect = 0;
+    change = null; effect = 0; warmer = wetter = 0;
     show();
   } catch (e) { if (mine === ticket) fail("Could not load this place. " + e.message); }
 }
@@ -149,7 +151,7 @@ function showAnswer() {
     bar.style.width = `${v === null ? 0 : us ? v * 100 : Math.min(v / 2 * 100, 100)}%`; bar.style.background = shade(v);
   });
 }
-function pick(next) { crop = next; change = null; effect = 0; grams = null; nutrient = null; show(); }
+function pick(next) { crop = next; change = null; effect = 0; warmer = wetter = 0; grams = null; nutrient = null; show(); }
 function drawPicker() {
   $("picker").innerHTML = map.crops.map(c => `<button type="button" data-crop="${c}">${icon(c)}<span>${cap(named(c))}</span><span class="fill"><i></i></span></button>`).join("");
 }
@@ -179,6 +181,43 @@ async function loadWeather() {
 const HELPS = {Protein: "builds and repairs muscle", Fiber: "keeps digestion regular", Iron: "helps blood carry oxygen", Calcium: "builds bones and teeth", Magnesium: "helps muscles and nerves work",
   Potassium: "helps control blood pressure", Zinc: "supports the immune system and healing", "Vitamin A": "supports eyesight and the immune system", "Vitamin C": "helps wounds heal and the body absorb iron",
   "Vitamin K": "helps blood clot", Folate: "helps the body make new cells", "Vitamin B6": "helps the body use protein"};
+const monthChips = s => s.effects.length ? `<div class="chips" role="group" aria-label="When">${[[-1, "Whole season"], ...s.effects.map((e, i) => [i, `${e.month.replace(" (previous year)", "")} ${e.variable === "rain" ? "rain" : "heat"}`])]
+  .map(([i, text]) => `<button type="button" data-i="${i}" aria-pressed="${i === effect}">${text}</button>`).join("")}</div>` : "";
+const onMonth = el => { const box = el.querySelector(".chips"); if (box) box.onclick = ev => { const b = ev.target.closest("[data-i]"); if (!b) return; effect = +b.dataset.i; change = null; showPanel(); el.querySelector(`[data-i="${effect}"]`).focus(); }; };
+function climateFit(temp, rain, cold, s) {  // the same formula as score() in web/app.py
+  const g = s.climate, [low, high] = s.ph, ph = +$("ph").value, gap = country() === "us" ? Math.max(low - ph, ph - high, 0) : 0;
+  let z = ((temp - g.temp_mean) / g.temp_std) ** 2 + ((rain - g.rain_mean) / g.rain_std) ** 2;
+  if (cold < g.cold_mean) z += ((cold - g.cold_mean) / g.cold_std) ** 2;
+  return Math.exp(-0.5 * z) * Math.exp(-((gap / 0.5) ** 2));
+}
+function wholeSeason(el, c, s) {
+  const [temp, rain, cold] = c.climate, g = s.climate, start = climateFit(temp, rain, cold, s), pct = v => `${Math.round(v * 100)}%`;
+  const scale = (mid, sd, values) => { const from = Math.max(0, Math.min(mid - 2 * sd, ...values)), to = Math.max(mid + 2 * sd, ...values); return v => Math.max(0, Math.min(100, (v - from) / (to - from) * 100)); };
+  const at = {t: scale(g.temp_mean, g.temp_std, [temp - 10, temp + 10]), r: scale(g.rain_mean, g.rain_std, [rain * 0.5, rain * 2])};
+  const band = (f, mid, sd) => `left:${f(mid - sd)}%;width:${f(mid + sd) - f(mid - sd)}%`;
+  const slider = (key, icon, min, max, step, value, f, mid, sd) => `<div><label class="slide"><span><svg class="ico" aria-hidden="true"><use href="/icons.svg#${icon}"/></svg><span id="${key}-label" style="display:inline"></span></span><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>
+    <div class="gauge" aria-hidden="true"><i class="ok" style="${band(f, mid, sd)}"></i><i class="me" id="${key}-me"></i></div><p class="gauge-note" id="${key}-note"></p></div>`;
+  el.innerHTML = `${monthChips(s)}<div class="if"><div class="two">${slider("warm", "thermo", -10, 10, 0.5, warmer, at.t, g.temp_mean, g.temp_std)}${slider("wet", "drop", -50, 100, 5, wetter, at.r, g.rain_mean, g.rain_std)}</div>
+    <div class="result"><p id="if-big" class="big"></p><p id="if-text"></p></div></div>
+    <p class="fine"><i class="key"></i>The green zone is the usual weather where ${named(crop)} grow${/s$/.test(named(crop)) ? "" : "s"} well. The dot is ${esc(place.name)}.${country() === "india" ? " In India, irrigation often matters more than this match, so treat it as a rough guide." : ""}</p>`;
+  const update = () => {
+    const t = temp + warmer, r = rain * (1 + wetter / 100), now = climateFit(t, r, cold + warmer, s);
+    $("warm-label").innerHTML = warmer ? `Season is <b>${Math.abs(warmer)}°C ${warmer > 0 ? "warmer" : "cooler"}</b>` : "Season has <b>normal warmth</b>";
+    $("wet-label").innerHTML = wetter ? `Season has <b>${Math.abs(wetter)}% ${wetter > 0 ? "more" : "less"} rain</b>` : "Season has <b>normal rain</b>";
+    $("warm-me").style.left = at.t(t) + "%"; $("wet-me").style.left = at.r(r) + "%";
+    const off = (v, mid, sd, unit, less, more) => v < mid - sd ? `${num(mid - sd - v, unit === "°C" ? 1 : 0)}${unit} too ${less}` : v > mid + sd ? `${num(v - mid - sd, unit === "°C" ? 1 : 0)}${unit} too ${more}` : "in the green zone";
+    $("warm-note").innerHTML = `${num(t, 1)}°C on average: <b>${off(t, g.temp_mean, g.temp_std, "°C", "cool", "warm")}</b>`;
+    $("wet-note").innerHTML = `${num(r)} mm a month: <b>${off(r, g.rain_mean, g.rain_std, " mm", "dry", "wet")}</b>`;
+    $("if-big").textContent = pct(now); $("if-big").className = "big " + (now > start + 0.005 ? "up" : now < start - 0.005 ? "down" : "");
+    $("if-text").textContent = warmer || wetter ? `match for ${named(crop)}, compared with ${pct(start)} in normal weather` : `match for ${named(crop)} in normal weather. Move the sliders to change it.`;
+  };
+  $("warm").oninput = () => { warmer = +$("warm").value; update(); };
+  $("wet").oninput = () => { wetter = +$("wet").value; update(); };
+  onMonth(el); update();
+}
+const during = (series, end, years) => (series || []).filter(p => p[0] > end - years && p[0] <= end);
+const mean = (series, end, years) => { const v = during(series, end, years).map(p => p[1]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const KG_PER_HA = {"tons / acre": 2241.7, "cwt / acre": 112.085, "lb / acre": 1.12085, "kg / ha": 1};  // one unit of yield, in kg per hectare
 const PANELS = {
   food(el) {
     const f = food[crop];
@@ -209,11 +248,12 @@ const PANELS = {
     update();
   },
   if(el, c, s) {
-    if (!s.effects.length) { el.innerHTML = `<p class="big-note">No single month shows a clear effect on ${named(crop)}.</p>`; return; }
+    if (!s.effects.length) effect = -1;
+    if (effect < 0) return wholeSeason(el, c, s);
     const e = s.effects[effect], heat = e.variable === "temperature", month = e.month.replace(" (previous year)", "");
     if (change === null) change = heat ? Math.min(1, e.max) : Math.max(-1, e.min);
     el.innerHTML = `<div class="if"><div>
-      <div class="chips" role="group" aria-label="Month">${s.effects.map((e, i) => `<button type="button" data-i="${i}" aria-pressed="${i === effect}">${e.month.replace(" (previous year)", "")} ${e.variable === "rain" ? "rain" : "heat"}</button>`).join("")}</div>
+      ${monthChips(s)}
       <label class="slide"><span id="if-label"></span><input id="if-range" type="range" min="${e.min}" max="${e.max}" step="0.1" value="${change}"></label>
       <p class="sides"><span>${heat ? "Cooler" : "Drier"}</span><span>${heat ? "Warmer" : "Wetter"}</span></p></div>
       <div class="result"><p id="if-big" class="big"></p><p id="if-text"></p></div></div>
@@ -226,16 +266,43 @@ const PANELS = {
       $("if-text").textContent = `About ${amount(c.expected[0] * (1 + pct / 100))} ${s.unit} instead of ${amount(c.expected[0])}`;
     };
     $("if-range").oninput = () => { change = +$("if-range").value; update(); };
-    el.querySelector(".chips").onclick = ev => { const b = ev.target.closest("[data-i]"); if (!b) return; effect = +b.dataset.i; change = null; showPanel(); el.querySelector(`[data-i="${effect}"]`).focus(); };
+    onMonth(el);
     update();
   },
   past(el, c, s) {
-    if (c.yields.length < 2) { el.innerHTML = `<p class="big-note">No yearly records of ${named(crop)} here since 1990.</p>`; return; }
-    const mean = a => a.reduce((t, p) => t + p[1], 0) / a.length, long = c.yields.length >= 12;
-    const pct = long ? Math.round((mean(c.yields.slice(-5)) / mean(c.yields.slice(0, 5)) - 1) * 100) : 0;
-    const where = {place: place.name, state: index.states[map.places[id][1]].name, country: "the country"}[c.basis];
-    el.innerHTML = `<p class="big-note">${long ? `${cap(named(crop))} yield in ${esc(where)} is <b class="${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}%</b> since the early ${c.yields[0][0]}s.`.replace(/early (\d{3})\ds/, (m, d) => `${c.yields[0][0] % 10 < 4 ? "early" : "late"} ${d}0s`) : `${cap(named(crop))} yield in ${esc(where)}`}</p><div id="line"></div><p class="fine">${s.unit}, ${c.yields[0][0]} to ${c.yields.at(-1)[0]}. Move along the line to see each year.</p>`;
-    lineChart($("line"), c.yields);
+    const us = country() === "us", code = map.places[id][1], state = index.states[code].name, nation = us ? "United States" : "India", latest = s.average.at(-1)[0];
+    const fresh = series => series?.length && series.at(-1)[0] >= latest - 4 ? series : null;
+    const own = c.basis === "place" ? fresh(c.yields) : null, home = fresh(s.states[code]), base = own || home || s.average, end = base.at(-1)[0];
+    const kind = s.by_place ? (us ? "average county" : "average district") : "", others = Object.keys(s.states).filter(k => index.states[k] && k !== code && mean(s.states[k], end, span) !== null);
+    const top = others.concat(home ? code : []).sort((a, b) => mean(s.states[b], end, span) - mean(s.states[a], end, span))[0];
+    if (!others.includes(rival)) rival = "";
+    const rows = [[place.name, own, "this place"], [state, home, kind], [nation, s.average, kind || "average state"]];
+    if (top && top !== code && top !== rival) rows.push([index.states[top].name, s.states[top], "highest state"]);
+    if (rival) rows.push([index.states[rival].name, s.states[rival], rival === top ? "highest state" : "your pick"]);
+    const shown = rows.map(([n, series, note]) => [n, mean(series, end, span), note]).filter(r => r[1] !== null), most = Math.max(...shown.map(r => r[1]));
+    const who = own ? place.name : home ? state : nation, now = mean(base, end, span), before = mean(base, end - span, span), count = during(base, end, span).length;
+    // Averages over many places move when the set of reporting places changes, so only a single series gets a "change"
+    const d = before && (own || (home && !s.by_place)) && count === span && during(base, end - span, span).length === span ? Math.round((now / before - 1) * 100) : null;
+    const when = span === 1 ? `in ${end}` : `a year, ${end - 4} to ${end}${count < 5 ? ` (${count} of 5 years reported)` : ""}`;
+    el.innerHTML = `<div class="pickers"><div class="chips" role="group" aria-label="Years to compare"><button type="button" data-span="1" aria-pressed="${span === 1}">${us ? "Last" : "Latest"} year (${end})</button><button type="button" data-span="5" aria-pressed="${span === 5}">Last 5 years</button></div>
+      <label>Compare with <select id="rival"><option value="">choose a state</option>${others.sort().map(k => `<option value="${k}"${k === rival ? " selected" : ""}>${esc(index.states[k].name)}</option>`).join("")}</select></label></div>
+      <p class="big-note" id="versus">${esc(who)}: <b>${amount(now)} ${s.unit}</b> ${when}${d === null ? "" : `, <b class="${d >= 0 ? "up" : "down"}">${d === 0 ? "about the same" : `${d > 0 ? "up" : "down"} ${Math.abs(d)}%`}</b> ${d === 0 ? "as" : "on"} the ${span === 1 ? "year" : "5 years"} before`}.</p>
+      ${own ? "" : `<p class="fine" style="margin:0 0 18px">${s.by_place ? `No recent ${named(crop)} records for ${esc(place.name)}` : `Yields for ${named(crop)} are reported by state, not county`}${home ? "" : `, and ${esc(state)} has none`}.</p>`}
+      <div class="bars yields">${shown.map(([n, v, note], i) => `<div class="${i ? "" : "on"}"><span>${esc(n)}${note ? ` <small>${note}</small>` : ""}</span><span class="track"><i style="width:${v / most * 100}%"></i></span><b>${amount(v)} <small>${s.unit}</small></b></div>`).join("")}</div>
+      <p class="sofar" id="line-name"></p><div id="line"></div><p class="fine" id="line-note"></p>`;
+    el.querySelector(".chips").onclick = e => { const b = e.target.closest("[data-span]"); if (!b) return; span = +b.dataset.span; showPanel(); el.querySelector(`[data-span="${span}"]`).focus(); };
+    $("rival").onchange = () => { rival = $("rival").value; showPanel(); $("rival").focus(); };
+    let line = c.yields.length > 1 ? c.yields : [], unit = s.unit, name = c.basis === "place" ? place.name : `${state}${kind ? `, ${kind}` : ""}`, note = "";
+    if (line.length < 2) {  // no local history: the country's own record, in this crop's unit where one exists
+      const kg = crop === "corn" ? 62.77 : crop === "wheat" && us ? 67.25 : KG_PER_HA[s.unit];
+      line = s.national.filter(p => p[0] >= 1990).map(([y, v]) => [y, v / (kg || 1)]); unit = kg ? s.unit : "kg / ha"; name = nation;
+      note = ` National yield from FAOSTAT.${crop === "rice" ? " It counts rice before milling, so it is higher than the figures above." : ""}`;
+    }
+    if (line.length < 2) { line = s.average; unit = s.unit; name = `${nation}, ${kind || "average state"}`; note = ""; }
+    if (!us) note += " District records in this database end in 2017 or 2018.";
+    $("line-name").innerHTML = `<b>${esc(name)}</b> over the years <small>(shaded: the years compared above)</small>`;
+    $("line-note").textContent = `${unit}, ${line[0][0]} to ${line.at(-1)[0]}. Move along the line to see each year.${note}`;
+    lineChart($("line"), line, [end - span + 1, end]);
   },
   trust(el, c, s) {
     const a = s.accuracy;
@@ -258,16 +325,20 @@ function openTab(t) {
 tabs.forEach((t, i) => { t.onclick = () => openTab(t);
   t.onkeydown = e => { const step = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (step) { const n = tabs[(i + step + tabs.length) % tabs.length]; openTab(n); n.focus(); } }; });
 
-function lineChart(el, points) {
-  const W = 1000, H = 260, L = 60, R = 16, T = 14, B = 28, first = points[0][0], span = points.at(-1)[0] - first;
+function lineChart(el, points, [from, to]) {
+  const W = Math.max(320, Math.min(1000, el.clientWidth)), H = W < 600 ? 220 : 260, L = 60, R = 16, T = 14, B = 28, first = points[0][0], span = points.at(-1)[0] - first;
   const top = Math.max(...points.map(p => p[1])), mag = 10 ** Math.floor(Math.log10(top / 3)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k * 3 >= top);
   const max = step * Math.ceil(top / step), x = y => L + (y - first) / span * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);
   let svg = "", d = "", last = null;
-  for (let v = 0; v <= max + step / 2; v += step) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ebe4ef"/><text x="${L - 10}" y="${y(v) + 5}" text-anchor="end">${num(v, step % 1 ? 1 : 0)}</text>`;
+  const left = Math.max(L, x(from - 0.5)), right = Math.min(W, x(to + 0.5));  // the years being compared
+  if (right > left) svg += `<rect x="${left}" y="${T}" width="${right - left}" height="${H - T - B}" fill="#fff0c2"/>`;
+  for (let v = 0; v <= max + step / 2; v += step) svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#dfe8f3"/><text x="${L - 10}" y="${y(v) + 5}" text-anchor="end">${num(v, step % 1 ? 1 : 0)}</text>`;
   for (let t = Math.ceil(first / 5) * 5; t <= first + span; t += 5) svg += `<text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t}</text>`;
+  const has = new Set(points.map(p => p[0]));
+  for (const [yr, v] of points) if (!has.has(yr - 1) && !has.has(yr + 1)) svg += `<circle cx="${x(yr)}" cy="${y(v)}" r="4" fill="#1d5fc2"/>`;  // a year with no neighbors has no line
   for (const [yr, v] of points) { d += `${last !== null && yr - last <= 1 ? "L" : "M"}${x(yr).toFixed(1)} ${y(v).toFixed(1)}`; last = yr; }
-  el.innerHTML = `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Yield from ${first} to ${first + span}">${svg}<path class="${calm ? "" : "draw"}" pathLength="1" d="${d}" fill="none" stroke="#7a3b9e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle r="7" fill="#f6c431" stroke="#34163f" stroke-width="3" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
-  const box = el.firstChild, dot = box.querySelector("circle"), tip = box.querySelector(".tip");
+  el.innerHTML = `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Yield from ${first} to ${first + span}">${svg}<path class="${calm ? "" : "draw"}" pathLength="1" d="${d}" fill="none" stroke="#1d5fc2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle r="7" fill="#ffc83d" stroke="#0a1f44" stroke-width="3" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
+  const box = el.firstChild, dot = box.querySelector("circle[visibility]"), tip = box.querySelector(".tip");
   box.onpointermove = e => {
     const b = box.getBoundingClientRect(), at = first + ((e.clientX - b.left) / b.width * W - L) / (W - L - R) * span;
     const p = points.reduce((a, c) => Math.abs(c[0] - at) < Math.abs(a[0] - at) ? c : a), k = b.width / W;

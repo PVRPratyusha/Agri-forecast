@@ -14,7 +14,7 @@
     <form id="find" class="find" role="search">
       <input id="search" list="places" autocomplete="off" aria-label="Find your district" placeholder="Find your district">
       <datalist id="places"></datalist>
-      <button type="button" id="locate">Use my location</button>
+      <button type="button" id="locate"><svg class="ico" aria-hidden="true"><use href="/icons.svg#pin"/></svg><span>Use my location</span></button>
     </form>
     <svg id="map" role="img" aria-label="Map. Use the search box to choose a place by keyboard."></svg>
     <div id="tip" class="tip" hidden></div>
@@ -24,24 +24,24 @@
     <div id="art" class="art" aria-hidden="true"></div>
     <div role="status"><p id="place-name" class="place">Loading…</p><p id="headline" class="headline"></p><p id="fit"></p></div>
     <button type="button" id="better" class="better" hidden></button>
-    <label id="soil" class="soil" hidden>Soil pH <input id="ph" type="range" min="4" max="9" step="0.1" value="6.5"><output id="ph-out">6.5</output></label>
+    <label id="soil" class="soil" hidden><svg class="ico" aria-hidden="true"><use href="/icons.svg#drop"/></svg>Soil pH <input id="ph" type="range" min="4" max="9" step="0.1" value="6.5"><output id="ph-out">6.5</output></label>
     <button type="button" id="fix" class="fix" hidden></button>
     <dl class="facts">
-      <div><dt id="yield-name">Expected yield</dt><dd id="yield"></dd></div>
-      <div><dt>Growing season</dt><dd id="season"></dd></div>
+      <div><dt><svg class="ico" aria-hidden="true"><use href="/icons.svg#scale"/></svg><span id="yield-name">Expected yield</span></dt><dd id="yield"></dd></div>
+      <div><dt><svg class="ico" aria-hidden="true"><use href="/icons.svg#calendar"/></svg>Growing season</dt><dd id="season"></dd></div>
     </dl>
-    <p id="spots-name" class="label"></p><div id="spots" class="spots"></div>
-    <p id="weather" class="weather"></p>
+    <p class="label"><svg class="ico" aria-hidden="true"><use href="/icons.svg#star"/></svg><span id="spots-name"></span></p><div id="spots" class="spots"></div>
+    <p class="weather"><svg class="ico" aria-hidden="true"><use href="/icons.svg#cloud"/></svg><span id="weather"></span></p>
   </div>
 </div>
 {% endblock %}
 {% block main %}
 <section class="lab">
   <div role="tablist" aria-label="Explore this crop" class="tabs">
-    <button type="button" role="tab" id="tab-food" aria-controls="panel" aria-selected="true">Nutrition</button>
-    <button type="button" role="tab" id="tab-if" aria-controls="panel" aria-selected="false" tabindex="-1">Change the weather</button>
-    <button type="button" role="tab" id="tab-past" aria-controls="panel" aria-selected="false" tabindex="-1">Past yields</button>
-    <button type="button" role="tab" id="tab-trust" aria-controls="panel" aria-selected="false" tabindex="-1">Can I trust this?</button>
+    <button type="button" role="tab" id="tab-food" aria-controls="panel" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="/icons.svg#leaf"/></svg>Nutrition</button>
+    <button type="button" role="tab" id="tab-if" aria-controls="panel" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="/icons.svg#sun"/></svg>Change the weather</button>
+    <button type="button" role="tab" id="tab-past" aria-controls="panel" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="/icons.svg#bars"/></svg>Compare yields</button>
+    <button type="button" role="tab" id="tab-trust" aria-controls="panel" aria-selected="false" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="/icons.svg#shield"/></svg>Can I trust this?</button>
   </div>
   <div id="panel" role="tabpanel" aria-labelledby="tab-food" tabindex="0"></div>
 </section>
