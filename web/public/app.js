@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const METHODS = [["Trend + weather", "#2a78d6"], ["Trend only", "#eb6834"], ["5-year average", "#1baf7a"]];
+const METHODS = [["Trend + weather", "#7a3b9e"], ["Trend only", "#c98500"], ["5-year average", "#0e8f86"]];
 const DEFAULTS = {india: ["Punjab", "Ludhiana"], us: ["IA", "Story County"]};
 const country = () => document.querySelector("[name=country]:checked").value;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -11,7 +11,7 @@ const RANKING = {
   us: "Match compares the last 10 seasons here with the seasons when each crop yielded well across the country, and with the soil pH it prefers. Select a crop for details.",
   india: "Ranked by this district's own yield compared with the average Indian district growing the crop, in the latest 5 years of district data (to 2017). Select a crop for details."};
 const signed = v => (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1);
-let index, place, crop, ticket = 0;
+let index, place, crop, picked = false, ticket = 0;  // picked: the visitor chose the crop
 
 async function get(url) {
   const r = await fetch(url);
@@ -30,7 +30,7 @@ function lineChart(el, series, format) {
   const x = y => L + (y - first) / span * (W - L - R), y = v => T + (1 - v / max) * (H - T - B);
   let svg = "";
   for (let v = 0; v <= max + step / 2; v += step)
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e9e4"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${format(v)}</text>`;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#ebe4ef"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${format(v)}</text>`;
   const every = [1, 2, 5, 10, 20].find(k => span / k <= 7) || 50;
   for (let t = Math.ceil(first / every) * every; t <= first + span; t += every)
     svg += `<text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t}</text>`;
@@ -43,7 +43,7 @@ function lineChart(el, series, format) {
     });
   }
   const legend = series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>` : "";
-  el.innerHTML = `${legend}<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart, ${first} to ${first + span}">${svg}<line class="hair" y1="${T}" y2="${H - B}" stroke="#8a928a" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
+  el.innerHTML = `${legend}<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart, ${first} to ${first + span}">${svg}<line class="hair" y1="${T}" y2="${H - B}" stroke="#8f8296" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
   const box = el.querySelector(".chart"), hair = el.querySelector(".hair"), tip = el.querySelector(".tip");
   box.onpointermove = e => {
     const b = box.getBoundingClientRect(), at = first + ((e.clientX - b.left) / b.width * W - L) / (W - L - R) * span;
@@ -59,9 +59,11 @@ function lineChart(el, series, format) {
 
 function rank(c) {
   if (country() === "us") return `<span class="meter"><i style="width:${c.score * 100}%"></i></span>${Math.round(c.score * 100)}%`;
-  if (c.score === null) return "Not grown here recently";
+  if (c.score === null) return '<span class="none">Not grown here recently</span>';
   const d = Math.round((c.score - 1) * 100);
-  return d === 0 ? "Same as average" : `${Math.abs(d)}% ${d > 0 ? "above" : "below"} average`;
+  const width = Math.min(Math.abs(d), 100) / 2;  // the middle of the bar is the average district
+  return `<span class="versus"><i class="${d < 0 ? "below" : "above"}" style="width:${width}%"></i></span>` +
+    (d === 0 ? "Same as average" : `${Math.abs(d)}% ${d > 0 ? "above" : "below"} average`);
 }
 
 function showCrops() {
@@ -81,9 +83,9 @@ function showDetail() {
   $("expected").textContent = `Expect about ${amount(c.expected[0])} ${s.unit}, the ${span(c.expected)} average for ${where}.`;
   $("soil").textContent = `Prefers soil pH ${s.ph[0]} to ${s.ph[1]} (general guide value).`;
   $("t-yield").textContent = `Yield by year in ${where}, ${s.unit}`;
-  if (c.yields.length) lineChart($("c-yield"), [{name: "", color: "#2E5A31", points: c.yields}], v => num(v, v % 1 && v < 200 ? 1 : 0));
+  if (c.yields.length) lineChart($("c-yield"), [{name: "", color: "#7a3b9e", points: c.yields}], v => num(v, v % 1 && v < 200 ? 1 : 0));
   else $("c-yield").innerHTML = `<p class="note">No yearly records of ${crop} here since 1990.</p>`;
-  if (s.national.length) lineChart($("c-national"), [{name: "", color: "#2E5A31", points: s.national}], v => num(v));
+  if (s.national.length) lineChart($("c-national"), [{name: "", color: "#7a3b9e", points: s.national}], v => num(v));
   else $("c-national").innerHTML = `<p class="note">FAOSTAT does not list ${crop} separately.</p>`;
   $("n-national").textContent = s.national.length ? "Whole-country yield from FAOSTAT. It can use a different product weight than the local figure, such as cotton with seed." : "";
   $("effects").innerHTML = s.effects.length ? "<ul>" + s.effects.map(e => `<li>${e.variable === "rain" ? `1 inch (25 mm) more rain in ${e.month}` : `${e.month} 1°C warmer than normal`}: <b>${signed(e.effect)}%</b> yield (95% range ${signed(e.low)} to ${signed(e.high)})</li>`).join("") +
@@ -109,7 +111,7 @@ async function loadPlace() {
     const data = await get("/api/place?" + q);
     if (mine !== ticket) return;  // a newer choice was made while this one loaded
     fail(); place = data;
-    if (!place.crops.some(c => c.crop === crop)) crop = place.crops[0].crop;
+    if (!picked) crop = place.crops[0].crop;
     $("place-name").textContent = place.name;
     showCrops(); showDetail();
   } catch (e) { if (mine === ticket) fail("Could not load this place. " + e.message); }
@@ -123,8 +125,8 @@ async function loadWeather() {
     const w = await get("/api/weather?" + q);
     const day = d => new Date(d + "T12:00").toLocaleDateString("en-US", {weekday: "short", day: "numeric", month: "short"});
     const alerts = country() !== "us" ? "" : w.alerts === null ? " Weather alerts could not be checked." : w.alerts.length ? ` <b>Active alerts: ${w.alerts.map(esc).join(", ")}.</b>` : " No active weather alerts.";
-    html = `<p>Now ${Math.round(w.now.temp)}°C with ${w.now.humidity}% humidity.${alerts}</p><div class="days">` +
-      w.days.map(d => `<div><b>${day(d.date)}</b>${Math.round(d.high)}° / ${Math.round(d.low)}°C<span>${num(d.rain, d.rain % 1 ? 1 : 0)} mm rain</span></div>`).join("") + "</div>";
+    html = `<p class="now"><strong>${Math.round(w.now.temp)}°C</strong> now, ${w.now.humidity}% humidity.${alerts}</p><div class="days">` +
+      w.days.map(d => `<div><span>${day(d.date)}</span><b>${Math.round(d.high)}°</b> / ${Math.round(d.low)}°C<span class="${d.rain >= 0.5 ? "wet" : ""}">${num(d.rain, d.rain % 1 ? 1 : 0)} mm rain</span></div>`).join("") + "</div>";
   } catch (e) { html = `<p class="note">${esc(e.message)} Try again in a few minutes.</p>`; }
   if (q === query().toString()) box.innerHTML = html;
 }
@@ -142,7 +144,7 @@ async function loadCountry() {
   try {
     const data = await get("/api/country/" + c);
     if (c !== country()) return;
-    index = data; crop = null;
+    index = data; picked = false;
     document.querySelectorAll(".us-only").forEach(e => e.hidden = c !== "us");
     $("place-label").textContent = c === "india" ? "District" : "County";
     $("state").innerHTML = Object.entries(index.states).sort((a, b) => a[1].name.localeCompare(b[1].name))
@@ -156,6 +158,6 @@ document.querySelectorAll("[name=country]").forEach(r => r.onchange = loadCountr
 $("state").onchange = () => fillPlaces();
 $("place").onchange = () => { loadPlace(); loadWeather(); };
 $("ph").onchange = $("irrigated").onchange = loadPlace;
-$("crops").onclick = e => { const b = e.target.closest("[data-crop]"); if (!b) return; crop = b.dataset.crop; showCrops(); showDetail();
+$("crops").onclick = e => { const b = e.target.closest("[data-crop]"); if (!b) return; crop = b.dataset.crop; picked = true; showCrops(); showDetail();
   $("crops").querySelector(`[data-crop="${crop}"]`).focus(); $("h-detail").scrollIntoView({behavior: "smooth"}); };
 loadCountry();

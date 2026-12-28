@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block main %}
+{% block hero %}
 <h1>Which crop suits this place, and how does weather change its yield?</h1>
 <form id="filters" class="filters" onsubmit="return false">
   <fieldset class="toggle"><legend>Country</legend>
@@ -11,6 +11,8 @@
   <label class="us-only">Soil pH<input id="ph" type="number" min="3" max="10" step="0.1" value="6.5"></label>
   <label class="check us-only"><input id="irrigated" type="checkbox"> Irrigated</label>
 </form>
+{% endblock %}
+{% block main %}
 <p id="error" class="error" role="alert" hidden></p>
 
 <section aria-labelledby="h-weather"><h2 id="h-weather">Weather this week <small>live</small></h2>
