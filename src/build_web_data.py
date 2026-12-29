@@ -157,6 +157,11 @@ def series(rows):
     return [[int(y), round(float(v), 1)] for y, v in zip(rows["year"], rows["yield"])]
 
 
+def yearly(rows):
+    """Average yield of all reporting places in each year, for comparing a place with its state and country."""
+    return series(rows.groupby("year", as_index=False)["yield"].mean())
+
+
 def crop_summary(name):
     drivers, test = cm.weather_drivers(name), cm.backtest(name, 2010 if not name.startswith("india_") else 2005)
     out = {"effects": [], "r2": None, "rows": 0, "accuracy": None}
@@ -211,6 +216,8 @@ def build(country, monthly, places, crops, state_names, shapes):
             "group": spec["group"], "season": spec["season"], "ph": spec["ph"], "unit": rows["unit"].iloc[0].lower(),
             "climate": stats.loc[crop].drop("records").round(4).to_dict(), "expected": last5(rows),
             "by_place": bool(rows["fips"].notna().any()),
+            "average": yearly(rows[rows["year"] > rows["year"].max() - 15]),
+            "states": {re.sub(r"\W+", "-", st): yearly(g) for st, g in rows[rows["year"] > rows["year"].max() - 15].groupby("state")},
             "national": [[int(y), round(v)] for y, v in zip(nat["year"], nat["yield"])], **crop_summary(spec["file"])}
 
     has_climate = set.intersection(*(set(c.index) for c in climates.values()))
@@ -222,7 +229,7 @@ def build(country, monthly, places, crops, state_names, shapes):
         index["states"][code] = {"name": state_names[state], "places": [[p.fips, p.county] for p in group.itertuples()]}
         write(OUT / country / f"{code}.json", {
             "crops": {c: {"expected": last5(by_state[state, c]),
-                          "yields": None if index["crops"][c]["by_place"] else series(by_state[state, c])}
+                          "yields": yearly(by_state[state, c])}
                       for c in crops if (state, c) in by_state},
             "places": {p.fips: {
                 "name": p.county, "lat": p.lat, "lon": p.lon,

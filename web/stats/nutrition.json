@@ -1,0 +1,401 @@
+{
+ "corn": {
+  "food": "dried corn grain",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 365.0,
+  "percent": {
+   "Protein": 18.84,
+   "Fiber": 26.07,
+   "Iron": 15.06,
+   "Calcium": 0.54,
+   "Magnesium": 30.24,
+   "Potassium": 6.11,
+   "Zinc": 20.09,
+   "Vitamin A": 1.22,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.25,
+   "Folate": 4.75,
+   "Vitamin B6": 36.59
+  }
+ },
+ "wheat": {
+  "food": "whole wheat grain",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 327.0,
+  "percent": {
+   "Protein": 25.22,
+   "Fiber": 43.57,
+   "Iron": 17.72,
+   "Calcium": 2.23,
+   "Magnesium": 30.0,
+   "Potassium": 7.72,
+   "Zinc": 24.09,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 1.58,
+   "Folate": 9.5,
+   "Vitamin B6": 17.65
+  }
+ },
+ "sugarbeets": {
+  "food": "white sugar, made from the beets",
+  "serving": "1 teaspoon",
+  "grams": 4.2,
+  "kcal": 387.0,
+  "percent": {
+   "Protein": 0.0,
+   "Fiber": 0.0,
+   "Iron": 0.28,
+   "Calcium": 0.08,
+   "Magnesium": 0.0,
+   "Potassium": 0.04,
+   "Zinc": 0.09,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.0,
+   "Folate": 0.0,
+   "Vitamin B6": 0.0
+  }
+ },
+ "sugarcane": {
+  "food": "white sugar, made from the cane",
+  "serving": "1 teaspoon",
+  "grams": 4.2,
+  "kcal": 387.0,
+  "percent": {
+   "Protein": 0.0,
+   "Fiber": 0.0,
+   "Iron": 0.28,
+   "Calcium": 0.08,
+   "Magnesium": 0.0,
+   "Potassium": 0.04,
+   "Zinc": 0.09,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.0,
+   "Folate": 0.0,
+   "Vitamin B6": 0.0
+  }
+ },
+ "carrots": {
+  "food": "raw carrot",
+  "serving": "1 medium carrot",
+  "grams": 61,
+  "kcal": 41.0,
+  "percent": {
+   "Protein": 1.86,
+   "Fiber": 10.0,
+   "Iron": 1.67,
+   "Calcium": 2.54,
+   "Magnesium": 2.86,
+   "Potassium": 6.81,
+   "Zinc": 2.18,
+   "Vitamin A": 92.78,
+   "Vitamin C": 6.56,
+   "Vitamin K": 11.0,
+   "Folate": 4.75,
+   "Vitamin B6": 8.12
+  }
+ },
+ "lettuce": {
+  "food": "raw iceberg lettuce",
+  "serving": "1 cup, shredded",
+  "grams": 72,
+  "kcal": 14.0,
+  "percent": {
+   "Protein": 1.8,
+   "Fiber": 4.29,
+   "Iron": 2.28,
+   "Calcium": 1.38,
+   "Magnesium": 1.67,
+   "Potassium": 3.0,
+   "Zinc": 1.36,
+   "Vitamin A": 2.78,
+   "Vitamin C": 3.11,
+   "Vitamin K": 20.08,
+   "Folate": 7.25,
+   "Vitamin B6": 2.47
+  }
+ },
+ "apples": {
+  "food": "raw apple with skin",
+  "serving": "1 medium apple",
+  "grams": 182,
+  "kcal": 52.0,
+  "percent": {
+   "Protein": 0.52,
+   "Fiber": 8.57,
+   "Iron": 0.67,
+   "Calcium": 0.46,
+   "Magnesium": 1.19,
+   "Potassium": 2.28,
+   "Zinc": 0.36,
+   "Vitamin A": 0.33,
+   "Vitamin C": 5.11,
+   "Vitamin K": 1.83,
+   "Folate": 0.75,
+   "Vitamin B6": 2.41
+  }
+ },
+ "oranges": {
+  "food": "raw orange",
+  "serving": "1 medium orange",
+  "grams": 131,
+  "kcal": 47.0,
+  "percent": {
+   "Protein": 1.88,
+   "Fiber": 8.57,
+   "Iron": 0.56,
+   "Calcium": 3.08,
+   "Magnesium": 2.38,
+   "Potassium": 3.85,
+   "Zinc": 0.64,
+   "Vitamin A": 1.22,
+   "Vitamin C": 59.11,
+   "Vitamin K": 0.0,
+   "Folate": 7.5,
+   "Vitamin B6": 3.53
+  }
+ },
+ "peaches": {
+  "food": "raw peach",
+  "serving": "1 medium peach",
+  "grams": 150,
+  "kcal": 39.0,
+  "percent": {
+   "Protein": 1.82,
+   "Fiber": 5.36,
+   "Iron": 1.39,
+   "Calcium": 0.46,
+   "Magnesium": 2.14,
+   "Potassium": 4.04,
+   "Zinc": 1.55,
+   "Vitamin A": 1.78,
+   "Vitamin C": 7.33,
+   "Vitamin K": 2.17,
+   "Folate": 1.0,
+   "Vitamin B6": 1.47
+  }
+ },
+ "strawberries": {
+  "food": "raw strawberries",
+  "serving": "1 cup, whole",
+  "grams": 144,
+  "kcal": 32.0,
+  "percent": {
+   "Protein": 1.34,
+   "Fiber": 7.14,
+   "Iron": 2.28,
+   "Calcium": 1.23,
+   "Magnesium": 3.1,
+   "Potassium": 3.26,
+   "Zinc": 1.27,
+   "Vitamin A": 0.11,
+   "Vitamin C": 65.33,
+   "Vitamin K": 1.83,
+   "Folate": 6.0,
+   "Vitamin B6": 2.76
+  }
+ },
+ "blueberries": {
+  "food": "raw blueberries",
+  "serving": "1 cup",
+  "grams": 148,
+  "kcal": 57.0,
+  "percent": {
+   "Protein": 1.48,
+   "Fiber": 8.57,
+   "Iron": 1.56,
+   "Calcium": 0.46,
+   "Magnesium": 1.43,
+   "Potassium": 1.64,
+   "Zinc": 1.45,
+   "Vitamin A": 0.33,
+   "Vitamin C": 10.78,
+   "Vitamin K": 16.08,
+   "Folate": 1.5,
+   "Vitamin B6": 3.06
+  }
+ },
+ "raspberries": {
+  "food": "raw raspberries",
+  "serving": "1 cup",
+  "grams": 123,
+  "kcal": 52.0,
+  "percent": {
+   "Protein": 2.4,
+   "Fiber": 23.21,
+   "Iron": 3.83,
+   "Calcium": 1.92,
+   "Magnesium": 5.24,
+   "Potassium": 3.21,
+   "Zinc": 3.82,
+   "Vitamin A": 0.22,
+   "Vitamin C": 29.11,
+   "Vitamin K": 6.5,
+   "Folate": 5.25,
+   "Vitamin B6": 3.24
+  }
+ },
+ "rice": {
+  "food": "white rice, uncooked",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 365.0,
+  "percent": {
+   "Protein": 14.26,
+   "Fiber": 4.64,
+   "Iron": 4.44,
+   "Calcium": 2.15,
+   "Magnesium": 5.95,
+   "Potassium": 2.45,
+   "Zinc": 9.91,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.08,
+   "Folate": 2.0,
+   "Vitamin B6": 9.65
+  }
+ },
+ "soybean": {
+  "food": "dried soybeans",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 446.0,
+  "percent": {
+   "Protein": 72.98,
+   "Fiber": 33.21,
+   "Iron": 87.22,
+   "Calcium": 21.31,
+   "Magnesium": 66.67,
+   "Potassium": 38.23,
+   "Zinc": 44.45,
+   "Vitamin A": 0.11,
+   "Vitamin C": 6.67,
+   "Vitamin K": 39.17,
+   "Folate": 93.75,
+   "Vitamin B6": 22.18
+  }
+ },
+ "groundnut": {
+  "food": "raw peanuts",
+  "serving": "1 ounce",
+  "grams": 28.35,
+  "kcal": 567.0,
+  "percent": {
+   "Protein": 51.6,
+   "Fiber": 30.36,
+   "Iron": 25.44,
+   "Calcium": 7.08,
+   "Magnesium": 40.0,
+   "Potassium": 15.0,
+   "Zinc": 29.73,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.0,
+   "Folate": 60.0,
+   "Vitamin B6": 20.47
+  }
+ },
+ "pearl millet": {
+  "food": "millet grain (USDA does not list pearl millet separately)",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 378.0,
+  "percent": {
+   "Protein": 22.04,
+   "Fiber": 30.36,
+   "Iron": 16.72,
+   "Calcium": 0.62,
+   "Magnesium": 27.14,
+   "Potassium": 4.15,
+   "Zinc": 15.27,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.75,
+   "Folate": 21.25,
+   "Vitamin B6": 22.59
+  }
+ },
+ "sorghum": {
+  "food": "sorghum grain",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 329.0,
+  "percent": {
+   "Protein": 21.24,
+   "Fiber": 23.93,
+   "Iron": 18.67,
+   "Calcium": 1.0,
+   "Magnesium": 39.29,
+   "Potassium": 7.72,
+   "Zinc": 15.18,
+   "Vitamin A": 0.0,
+   "Vitamin C": 0.0,
+   "Folate": 5.0,
+   "Vitamin B6": 26.06
+  }
+ },
+ "chickpea": {
+  "food": "dried chickpeas",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 378.0,
+  "percent": {
+   "Protein": 40.94,
+   "Fiber": 43.57,
+   "Iron": 23.94,
+   "Calcium": 4.38,
+   "Magnesium": 18.81,
+   "Potassium": 15.28,
+   "Zinc": 25.09,
+   "Vitamin A": 0.33,
+   "Vitamin C": 4.44,
+   "Vitamin K": 7.5,
+   "Folate": 139.25,
+   "Vitamin B6": 31.47
+  }
+ },
+ "mustard": {
+  "food": "ground mustard seed",
+  "serving": "1 teaspoon",
+  "grams": 2,
+  "kcal": 508.0,
+  "percent": {
+   "Protein": 52.16,
+   "Fiber": 43.57,
+   "Iron": 51.17,
+   "Calcium": 20.46,
+   "Magnesium": 88.1,
+   "Potassium": 15.7,
+   "Zinc": 55.27,
+   "Vitamin A": 0.22,
+   "Vitamin C": 7.89,
+   "Vitamin K": 4.5,
+   "Folate": 40.5,
+   "Vitamin B6": 23.35
+  }
+ },
+ "maize": {
+  "food": "dried corn grain",
+  "serving": "a 50 g dry portion",
+  "grams": 50,
+  "kcal": 365.0,
+  "percent": {
+   "Protein": 18.84,
+   "Fiber": 26.07,
+   "Iron": 15.06,
+   "Calcium": 0.54,
+   "Magnesium": 30.24,
+   "Potassium": 6.11,
+   "Zinc": 20.09,
+   "Vitamin A": 1.22,
+   "Vitamin C": 0.0,
+   "Vitamin K": 0.25,
+   "Folate": 4.75,
+   "Vitamin B6": 36.59
+  }
+ }
+}

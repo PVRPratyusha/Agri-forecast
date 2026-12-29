@@ -5,21 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Crop choice, yields and weather effects for US counties and Indian districts, from public data.">
 <title>{% block title %}Agri Forecast{% endblock %}</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22V9M12 13C6 13 4 9 4 4c5 0 8 3 8 9Zm0-3c0-4 3-7 8-7 0 5-3 8-8 8' fill='none' stroke='%237a3b9e' stroke-width='2'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22V9M12 13C6 13 4 9 4 4c5 0 8 3 8 9Zm0-3c0-4 3-7 8-7 0 5-3 8-8 8' fill='none' stroke='%231d5fc2' stroke-width='2'/></svg>">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="hero">
 <header><div class="wrap bar">
-  <a class="brand" href="/">Agri Forecast</a>
+  <a class="brand" href="/"><svg class="ico" aria-hidden="true"><use href="/icons.svg#leaf"/></svg>Agri Forecast</a>
   <nav><a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}>Explore</a>
   <a href="/how-it-works" {% if request.path != '/' %}aria-current="page"{% endif %}>How it works</a></nav>
 </div></header>
 <div class="wrap hero-body">{% block hero %}{% endblock %}</div>
+<svg class="hills" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true">
+  <path fill="#1b4585" d="M0 62C240 8 470 18 720 52s480 34 720-22v80H0Z"/>
+  <path fill="#ffc83d" d="M0 88C260 40 520 60 760 78s460 6 680-34v66H0Z"/>
+  <path fill="#f3f7fc" d="M0 98C260 52 520 72 760 88s460 6 680-32v80H0Z"/>
+</svg>
 </div>
 <main class="wrap">{% block main %}{% endblock %}</main>
 <footer class="wrap">Data: USDA NASS, NOAA nClimDiv, US National Weather Service, ICRISAT District Level Database,
-NASA POWER, FAOSTAT, US Census Bureau. Live weather by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</footer>
+NASA POWER, FAOSTAT, USDA FoodData Central, US Census Bureau. Live weather by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0).</footer>
 {% block scripts %}{% endblock %}
 </body>
 </html>

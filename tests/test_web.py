@@ -12,6 +12,7 @@ import app as web  # noqa: E402
 import build_web_data as build  # noqa: E402
 import crop_model as cm  # noqa: E402
 import india  # noqa: E402
+import nutrition  # noqa: E402
 
 LUDHIANA = {"country": "india", "state": "Punjab", "place": "IN171"}
 
@@ -64,7 +65,7 @@ def test_weather_failure_is_reported(client, monkeypatch):
 
 
 def test_pages_and_static_files(client):
-    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/api/country/india", "/api/map/us"):
+    for path in ("/", "/how-it-works", "/app.js", "/style.css", "/crops.svg", "/icons.svg", "/api/country/india", "/api/map/us", "/api/nutrition"):
         assert client.get(path).status_code == 200
 
 
@@ -116,3 +117,46 @@ def test_map_values_match_the_place_page(client):
                     continue  # the page lowers the map value for soil pH itself
                 shown = places[place][3][crops.index(c["crop"])]
                 assert shown == (None if c["score"] is None else pytest.approx(c["score"], abs=0.006))
+
+
+def test_every_crop_has_a_picture_and_nutrition_facts(client):
+    pictures, food = client.get("/crops.svg").get_data(as_text=True), client.get("/api/nutrition").get_json()
+    for country in web.COUNTRIES:
+        for crop in web.read(country, "index")["crops"]:
+            assert f'id="{"corn" if crop == "maize" else crop.replace(" ", "-")}"' in pictures
+            assert crop == "cotton" or (food[crop]["kcal"] > 0 and food[crop]["grams"] > 0)
+
+
+def test_nutrition_is_a_share_of_the_daily_value():
+    facts = nutrition.facts({"1008": 47.0, "1162": 45.0, "1003": 5.0})
+    assert facts == {"kcal": 47.0, "percent": {"Protein": 10.0, "Vitamin C": 50.0}}  # unmeasured nutrients are left out
+
+
+def test_yield_comparison_covers_every_crop():
+    """Each crop needs state and country yields for the same latest years, so no comparison is empty."""
+    for country in web.COUNTRIES:
+        index = web.read(country, "index")
+        for crop, spec in index["crops"].items():
+            latest = spec["average"][-1][0]
+            assert latest == spec["expected"][2] and spec["average"][0][0] <= latest - 9, crop
+            assert set(spec["states"]) & set(index["states"]) and any(s[-1][0] == latest for s in spec["states"].values()), crop
+            assert len(spec["national"]) > 1 or crop == "pearl millet"  # FAOSTAT has no pearl millet series
+
+
+def test_yearly_average_is_per_year():
+    rows = pd.DataFrame({"year": [2020, 2020, 2021], "yield": [10.0, 20.0, 40.0]})
+    assert build.yearly(rows) == [[2020, 15.0], [2021, 40.0]]
+
+
+def test_forecast_reaches_the_place_page(client):
+    model = web.read("us", "forecast")
+    data = client.get("/api/place", query_string={"country": "us", "state": "IA", "place": "19169"}).get_json()
+    found = {c["crop"]: c["forecast"] for c in data["crops"]}
+    corn = found["corn"]
+    assert [corn["yield"], corn["low"], corn["high"], corn["trend"], corn["effect"]] == model["corn"]["places"]["19169"][:5]
+    assert corn["yield"] == pytest.approx(corn["trend"] * (1 + corn["effect"] / 100), abs=0.3) and len(corn["reasons"]) == 4
+    assert found["oranges"] is None
+    for crop in model.values():
+        assert crop["year"] == 2026 and all(low < value < high for value, low, high, *_ in crop["places"].values())
+    india = client.get("/api/place", query_string=LUDHIANA).get_json()
+    assert all(c["forecast"] is None for c in india["crops"])

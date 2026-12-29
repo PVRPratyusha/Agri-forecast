@@ -84,6 +84,11 @@ def map_data(country):
     return cached(read(country, "map"), 86400)
 
 
+@app.get("/api/nutrition")
+def nutrition():
+    return cached(json.loads((STATS / "nutrition.json").read_text(encoding="utf-8")), 86400)
+
+
 @app.get("/api/nearest")
 def nearest():
     """The place whose centre is closest to a position, or null when it is over 150 km away."""
@@ -119,6 +124,7 @@ def place_data():
     if not 3 <= ph <= 10:
         abort(400)
     irrigated = request.args.get("irrigated") == "1"
+    predicted = read(country, "forecast") if country == "us" else {}
     crops = []
     for crop, spec in index["crops"].items():
         own, in_state = place["crops"].get(crop), state["crops"].get(crop)
@@ -130,9 +136,20 @@ def place_data():
             rank = round(own["expected"][0] / spec["expected"][0], 3) if recent else None
         crops.append({"crop": crop, "score": rank,
                       "expected": source["expected"], "basis": "place" if own else "state" if in_state else "country",
-                      "yields": source.get("yields") or []})
+                      "yields": source.get("yields") or [], "climate": place["climate"][crop],
+                      "forecast": forecast_for(predicted.get(crop), request.args["place"])})
     crops.sort(key=lambda c: -1 if c["score"] is None else c["score"], reverse=True)
     return cached({"name": place["name"], "crops": crops}, 86400)
+
+
+def forecast_for(model, place):
+    """The model's yield for its forecast year with the likely range, or None where it has no prediction."""
+    if not model or place not in model["places"]:
+        return None
+    value, low, high, trend, effect, reasons = model["places"][place]
+    return {"year": model["year"], "yield": value, "low": low, "high": high, "mape": model["mape"], "trend": trend, "effect": effect,
+            "reasons": [{"variable": model["columns"][i][0], "month": model["columns"][i][1], "effect": part, "difference": diff}
+                        for i, part, diff in reasons]}
 
 
 def forecast(place):
