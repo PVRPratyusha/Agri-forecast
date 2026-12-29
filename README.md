@@ -72,7 +72,20 @@ flowchart TD
 - **Check against USDA:** 2026 corn predictions average about 8% below USDA's [November state forecasts](https://esmis.nal.usda.gov/sites/default/release-files/796144/crop1126.pdf) for the 12 largest states. Most of that gap is because these are simple county averages, not weighted by acres. Iowa and Minnesota remain about 10% low after adjusting for this.
 - **India:** weather did not improve the estimates, so the website uses the 5-year average.
 
-**Tools:** scikit-learn, Optuna, SHAP, pandas, NumPy and SciPy.
+### Why Optuna and SHAP
+
+| Tool | Problem it solves | Why this one | How it is used here |
+|---|---|---|---|
+| [Optuna](https://optuna.org) | Tree models have settings, such as tree size and learning rate, that were first picked by hand | It learns from earlier trials where to look next, so it needs fewer trials than trying every combination | 30 trials for each crop and tree model, scored by MAE on 2010–2017 only, so the test years stay unseen |
+| [SHAP](https://shap.readthedocs.io) | A tree model gives a number but no reason | It splits each prediction into one part per weather variable, and the parts add up exactly to the model's weather effect | Fills "Why this number?" on the website and shows which months matter most |
+
+**Example:** for corn in Story County, Iowa, the trend gives 206 bu / acre. The 2026 weather raises it by 2.6% to 211: a hot July takes off 4.5%, a wet July adds 4.0%, and other weather adds the rest.
+
+SHAP explains what moved the model. It does not prove that the weather caused the change in yield.
+
+Both are free and open source, and are needed only for training. The website reads saved results, so it stays small enough for free hosting.
+
+**Other tools:** scikit-learn, pandas, NumPy and SciPy.
 
 ## Run it
 
