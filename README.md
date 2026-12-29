@@ -32,7 +32,7 @@ flowchart TD
 
 **2026 prediction:** yields for 1,835 corn and 1,199 wheat counties, each with a likely range, made before the county yields are published. They are shown on the website.
 
-**How it is tested:** each year is predicted by a model trained only on earlier years. The model is chosen on 2010–2017 (validation), then measured on 2018–2025 (test).
+**How it is tested:** each year is predicted by a model trained only on earlier years. The tree models are tuned with Optuna and the final model is chosen on 2010–2017 (validation), then measured on 2018–2025 (test).
 
 | Metric | Meaning |
 |---|---|
@@ -50,8 +50,8 @@ flowchart TD
 | Trend only | 21.4 | 17.4 | 22.5 | 13.1% | 0.67 | −1.3% |
 | Linear regression | 19.2 | 18.4 | 23.3 | 13.2% | 0.64 | −3.4% |
 | Ridge regression | 19.2 | 18.4 | 23.3 | 13.2% | 0.64 | −3.4% |
-| **Random forest (chosen)** | **18.3** | **16.9** | **21.7** | **12.3%** | **0.69** | −2.1% |
-| Gradient boosting | 18.3 | 16.9 | 21.9 | 12.3% | 0.69 | −2.2% |
+| Random forest | 18.3 | 16.9 | 21.7 | 12.2% | 0.69 | −2.1% |
+| **Gradient boosting (chosen)** | **18.2** | **16.7** | **21.5** | **12.2%** | **0.69** | −1.8% |
 
 **Winter wheat**, 8,831 validation and 5,789 test yields:
 
@@ -60,17 +60,19 @@ flowchart TD
 | 5-year average | 8.3 | 9.2 | 11.8 | 17.5% | 0.69 | −4.2% |
 | Trend only | 7.9 | 8.7 | 11.2 | 16.9% | 0.72 | −2.3% |
 | Linear regression | 7.9 | 8.9 | 11.3 | 16.7% | 0.72 | −5.4% |
-| **Ridge regression (chosen)** | **7.9** | 8.9 | 11.3 | 16.7% | 0.72 | −5.4% |
-| Random forest | 8.0 | 8.5 | 11.0 | 16.4% | 0.73 | −2.4% |
-| Gradient boosting | 8.1 | 8.4 | 10.9 | 16.2% | 0.74 | −2.2% |
+| Ridge regression | 7.9 | 8.9 | 11.3 | 16.7% | 0.72 | −5.4% |
+| Random forest | 7.8 | 8.5 | 11.0 | 16.3% | 0.74 | −2.9% |
+| **Gradient boosting (chosen)** | **7.8** | 8.5 | 11.0 | 16.5% | 0.73 | −2.4% |
 
 - **Corn:** the tree models beat both simple methods in both periods, because heat and drought damage is not a straight line.
-- **Wheat:** the models are nearly tied. The one chosen on validation did not beat the plain trend on test MAE.
-- **Likely range:** the 80% range held 86% of real corn yields and 80% of real wheat yields in the test years.
-- **Check against USDA:** 2026 corn predictions average about 9% below USDA's [November state forecasts](https://esmis.nal.usda.gov/sites/default/release-files/796144/crop1126.pdf) for the 12 largest states. About half of that gap is because counties are not weighted by acres here.
+- **Wheat:** gradient boosting beats the plain trend by only 2% on test MAE, so weather adds little here.
+- **Tuning (Optuna):** 30 trials per model barely changed the test errors. Its main effect was to change which model is chosen.
+- **What drives predictions (SHAP):** for corn, July rain, July temperature and June rain matter most. For wheat, May temperature does. The website shows the main reasons behind each county's number.
+- **Likely range:** the 80% range held 86% of real corn yields and 81% of real wheat yields in the test years.
+- **Check against USDA:** 2026 corn predictions average about 8% below USDA's [November state forecasts](https://esmis.nal.usda.gov/sites/default/release-files/796144/crop1126.pdf) for the 12 largest states. Most of that gap is because these are simple county averages, not weighted by acres. Iowa and Minnesota remain about 10% low after adjusting for this.
 - **India:** weather did not improve the estimates, so the website uses the 5-year average.
 
-**Tools:** scikit-learn, pandas, NumPy and SciPy.
+**Tools:** scikit-learn, Optuna, SHAP, pandas, NumPy and SciPy.
 
 ## Run it
 
@@ -91,13 +93,19 @@ NASS_API_KEY=your_key ./run.sh     # http://localhost:8501
 **Tests**
 
 ```bash
-pip install -r requirements.txt -r web/requirements.txt pytest
+pip install -r requirements.txt -r web/requirements.txt -r requirements-ml.txt pytest
 pytest
 ```
 
 **Deploy the website** for free on Vercel: `cd web && npx vercel --prod`
 
-**Retrain the model** after new data is downloaded: `venv/bin/python src/forecast.py` (about 2 minutes)
+**Retrain the model** after new data is downloaded:
+
+```bash
+venv/bin/pip install -r requirements-ml.txt
+venv/bin/python src/tune.py         # optional: search for settings again, about 6 minutes
+venv/bin/python src/forecast.py     # test and predict, about 2 minutes
+```
 
 **Update the website's data** after running the Streamlit app once: `venv/bin/python src/india.py && venv/bin/python src/build_web_data.py`
 
@@ -107,7 +115,8 @@ pytest
 |---|---|
 | `src/data_prep.py`, `src/india.py` | Download, clean and join US and India data |
 | `src/crop_model.py` | Crop ranking, weather effects and accuracy test |
-| `src/forecast.py` | Choose, test and run the yield prediction model |
+| `src/tune.py` | Find model settings with Optuna |
+| `src/forecast.py` | Choose, test, run and explain the yield prediction model |
 | `src/backtest.py` | Print the ridge accuracy results by year |
 | `src/build_web_data.py`, `src/nutrition.py` | Prepare the website's data |
 | `Application/app.py` | Streamlit app |

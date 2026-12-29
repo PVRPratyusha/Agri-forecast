@@ -146,8 +146,10 @@ def forecast_for(model, place):
     """The model's yield for its forecast year with the likely range, or None where it has no prediction."""
     if not model or place not in model["places"]:
         return None
-    value, low, high = model["places"][place]
-    return {"year": model["year"], "yield": value, "low": low, "high": high, "mape": model["mape"]}
+    value, low, high, trend, effect, reasons = model["places"][place]
+    return {"year": model["year"], "yield": value, "low": low, "high": high, "mape": model["mape"], "trend": trend, "effect": effect,
+            "reasons": [{"variable": model["columns"][i][0], "month": model["columns"][i][1], "effect": part, "difference": diff}
+                        for i, part, diff in reasons]}
 
 
 def forecast(place):

@@ -1,0 +1,3 @@
+# Only needed to tune, retrain and explain the yield model (src/tune.py, src/forecast.py)
+optuna>=4
+shap>=0.46

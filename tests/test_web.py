@@ -152,9 +152,11 @@ def test_forecast_reaches_the_place_page(client):
     model = web.read("us", "forecast")
     data = client.get("/api/place", query_string={"country": "us", "state": "IA", "place": "19169"}).get_json()
     found = {c["crop"]: c["forecast"] for c in data["crops"]}
-    assert [found["corn"]["yield"], found["corn"]["low"], found["corn"]["high"]] == model["corn"]["places"]["19169"]
+    corn = found["corn"]
+    assert [corn["yield"], corn["low"], corn["high"], corn["trend"], corn["effect"]] == model["corn"]["places"]["19169"][:5]
+    assert corn["yield"] == pytest.approx(corn["trend"] * (1 + corn["effect"] / 100), abs=0.3) and len(corn["reasons"]) == 4
     assert found["oranges"] is None
     for crop in model.values():
-        assert crop["year"] == 2026 and all(low < value < high for value, low, high in crop["places"].values())
+        assert crop["year"] == 2026 and all(low < value < high for value, low, high, *_ in crop["places"].values())
     india = client.get("/api/place", query_string=LUDHIANA).get_json()
     assert all(c["forecast"] is None for c in india["crops"])

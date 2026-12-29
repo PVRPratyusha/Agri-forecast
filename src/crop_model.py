@@ -440,7 +440,7 @@ def weather_drivers(crop, min_rows=40, alpha=0.01):
             "drivers": drivers, "r2": float(np.mean(r2)), "key": key}
 
 
-def backtest(crop, first_test_year=2010, min_train_rows=30, make_model=None):
+def backtest(crop, first_test_year=2010, min_train_rows=30, make_model=None, last_test_year=9999):
     """Forecast each year from `first_test_year` on, using only earlier years, and score the forecasts.
 
     For test year Y, each location's yield trend and average monthly weather, and the ridge regression
@@ -449,6 +449,8 @@ def backtest(crop, first_test_year=2010, min_train_rows=30, make_model=None):
     end-of-season estimate made before NASS publishes, not a forecast at planting time.
 
     `make_model` returns the regressor for the weather part; the default is ridge (see forecast.py for others).
+
+    `last_test_year` stops the test early, so later years stay unseen while a model is tuned.
 
     Two baselines are scored on exactly the same location-years: the trend alone, and the average of the
     location's last 5 years (what `expected_yield` returns). Locations need MIN_TREND_YEARS earlier years.
@@ -462,7 +464,7 @@ def backtest(crop, first_test_year=2010, min_train_rows=30, make_model=None):
     df, key, weather = loaded
 
     parts = []
-    for year in sorted(y for y in df["year"].unique() if y >= first_test_year):
+    for year in sorted(y for y in df["year"].unique() if first_test_year <= y <= last_test_year):
         train = df[df["year"] < year]
         if len(train) < min_train_rows:
             continue

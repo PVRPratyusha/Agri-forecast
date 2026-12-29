@@ -140,7 +140,7 @@ function showAnswer() {
   $("season").innerHTML = seasonBar(s.season);
   const f = c.forecast;
   $("next").hidden = !f;
-  if (f) { $("next-name").textContent = `${f.year} prediction`; $("next-yield").innerHTML = `<b>${amount(f.yield)}</b> ${s.unit} <span>(likely ${num(Math.round(f.low))} to ${num(Math.round(f.high))})</span><small>From ${f.year} weather, by a machine learning model. In tests it missed by ${Math.round(f.mape)}% on average.</small>`; }
+  if (f) { $("next-name").textContent = `${f.year} prediction`; $("next-yield").innerHTML = `<b>${amount(f.yield)}</b> ${s.unit} <span>(likely ${num(Math.round(f.low))} to ${num(Math.round(f.high))})</span><small>From ${f.year} weather, by a machine learning model. In tests it missed by ${Math.round(f.mape)}% on average.</small>`; showReasons(f, s.unit); }
   $("spots-name").textContent = us ? "Where it fits best" : "Where it yields most";
   $("spots").innerHTML = topSpots().map(([k]) => `<button type="button" data-id="${k}">${esc(map.places[k][0].replace(/ \/.*/, ""))}, ${esc(us ? map.places[k][1] : index.states[map.places[k][1]].name)}</button>`).join("");
   $("picker").querySelectorAll("button").forEach(b => {  // the small bar is how well each crop does here
@@ -150,6 +150,14 @@ function showAnswer() {
     bar.style.width = `${v === null ? 0 : us ? v * 100 : Math.min(v / 2 * 100, 100)}%`; bar.style.background = shade(v);
   });
 }
+function showReasons(f, unit) {  // SHAP values: how much each month's weather moved the prediction
+  const month = m => m.replace(" (previous year)", ""), rest = f.effect - f.reasons.reduce((t, r) => t + r.effect, 0), most = Math.max(...f.reasons.map(r => Math.abs(r.effect)), Math.abs(rest), 1);
+  const signed = v => `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+  const text = r => { const heat = r.variable === "temperature", d = Math.abs(r.difference); return d < (heat ? 0.1 : 1) ? `${month(r.month)} ${heat ? "temperature" : "rain"} near normal` : heat ? `${month(r.month)} ${d.toFixed(1)}°C ${r.difference > 0 ? "warmer" : "cooler"}` : `${month(r.month)} ${Math.round(d)} mm ${r.difference > 0 ? "wetter" : "drier"}`; };
+  const row = (name, v) => `<li><span>${name}</span><span class="push"><i class="${v < 0 ? "less" : "more"}" style="width:${Math.abs(v) / most * 50}%"></i></span><b>${signed(v)}</b></li>`;
+  $("reasons").innerHTML = `<p>The long-term trend gives ${amount(f.trend)} ${unit}. The season's weather, compared with normal, changes that by <b>${signed(f.effect)}</b>:</p><ul>${f.reasons.map(r => row(text(r), r.effect)).join("")}${row("Everything else", rest)}</ul>`;
+}
+$("why").onclick = () => { const open = $("reasons").hidden; $("reasons").hidden = !open; $("why").setAttribute("aria-expanded", open); };
 function pick(next) { crop = next; change = null; effect = 0; warmer = wetter = 0; grams = null; nutrient = null; show(); }
 function drawPicker() {
   $("picker").innerHTML = map.crops.map(c => `<button type="button" data-crop="${c}">${icon(c)}<span>${cap(named(c))}</span><span class="fill"><i></i></span></button>`).join("");
