@@ -440,13 +440,15 @@ def weather_drivers(crop, min_rows=40, alpha=0.01):
             "drivers": drivers, "r2": float(np.mean(r2)), "key": key}
 
 
-def backtest(crop, first_test_year=2010, min_train_rows=30):
+def backtest(crop, first_test_year=2010, min_train_rows=30, make_model=None):
     """Forecast each year from `first_test_year` on, using only earlier years, and score the forecasts.
 
     For test year Y, each location's yield trend and average monthly weather, and the ridge regression
     from weather anomalies to yield anomalies, are fitted on years before Y. The forecast is
     trend(Y) x (1 + predicted anomaly). It uses the weather observed during season Y, so it measures an
     end-of-season estimate made before NASS publishes, not a forecast at planting time.
+
+    `make_model` returns the regressor for the weather part; the default is ridge (see forecast.py for others).
 
     Two baselines are scored on exactly the same location-years: the trend alone, and the average of the
     location's last 5 years (what `expected_yield` returns). Locations need MIN_TREND_YEARS earlier years.
@@ -479,7 +481,8 @@ def backtest(crop, first_test_year=2010, min_train_rows=30):
 
         x_train = train[weather].to_numpy() - normals.reindex(train[key]).to_numpy()
         x_test = test[weather].to_numpy() - normals.reindex(test[key]).to_numpy()
-        predicted = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_train, target.to_numpy()).predict(x_test)
+        model = make_model() if make_model else RidgeCV(alphas=RIDGE_ALPHAS)
+        predicted = model.fit(x_train, target.to_numpy()).predict(x_test)
 
         # Same rule as expected_yield: the 5 years up to the location's latest record
         last = train.groupby(key)["year"].transform("max")

@@ -51,6 +51,7 @@ fieldset{border:0;padding:0;margin:0}
 .soil{clear:both;display:flex;align-items:center;gap:12px;padding-top:16px}.soil input{flex:1;min-width:0;height:28px;accent-color:var(--blue)}.soil output{font-weight:700;width:2.2em}
 .fix{border:0;background:none;color:var(--ink);padding:6px 0;text-align:left}.fix b{text-decoration:underline;text-underline-offset:3px}
 .facts{clear:both;display:grid;grid-template-columns:auto 1fr;gap:12px 28px;margin:0;padding-top:18px}.facts dt,.label{font-size:.88rem}.facts dd{margin:2px 0 0}.facts b{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.next{grid-column:1/-1;background:#e6eef9;border-radius:14px;padding:12px 14px}.next dd span{white-space:nowrap}.next small{display:block;color:var(--soft)}
 .year{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:6px}.year i{font-style:normal;font-size:.78rem;text-align:center;line-height:24px;border-radius:5px;background:#e6eef9}.year .on{background:var(--navy);color:#fff;font-weight:700}
 .answer .label{margin-top:18px}.spots{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.spots button{min-height:38px;border:1.5px solid var(--navy);border-radius:19px;background:none;color:var(--ink);padding:0 14px;font-size:.92rem}.spots button:hover{background:#e6eef9}
 .answer .weather{margin-top:18px;padding-top:14px;border-top:1px solid rgba(10,31,68,.25);min-height:39px}.alert{color:#9a2a1a}

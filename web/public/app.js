@@ -135,9 +135,12 @@ function showAnswer() {
   $("fix").hidden = !us || (ph >= low && ph <= high);
   $("fix").innerHTML = `${cap(named(crop))} need${/s$/.test(named(crop)) ? "" : "s"} ${ph > high ? "more acidic" : "less acidic"} soil. <b>Try pH ${target.toFixed(1)}</b>`;
   $("fix").dataset.ph = target;
-  $("yield-name").textContent = c.basis === "country" ? "National average" : c.basis === "state" ? `Average in ${index.states[map.places[id][1]].name}` : c.score === null ? `Average up to ${c.expected[2]}` : "Expected yield";
+  $("yield-name").textContent = c.basis === "country" ? "National average" : c.basis === "state" ? `Average in ${index.states[map.places[id][1]].name}` : c.score === null ? `Average up to ${c.expected[2]}` : "5-year average";
   $("yield").innerHTML = `<b>${amount(c.expected[0])}</b> ${s.unit}`;
   $("season").innerHTML = seasonBar(s.season);
+  const f = c.forecast;
+  $("next").hidden = !f;
+  if (f) { $("next-name").textContent = `${f.year} prediction`; $("next-yield").innerHTML = `<b>${amount(f.yield)}</b> ${s.unit} <span>(likely ${num(Math.round(f.low))} to ${num(Math.round(f.high))})</span><small>From ${f.year} weather, by a machine learning model. In tests it missed by ${Math.round(f.mape)}% on average.</small>`; }
   $("spots-name").textContent = us ? "Where it fits best" : "Where it yields most";
   $("spots").innerHTML = topSpots().map(([k]) => `<button type="button" data-id="${k}">${esc(map.places[k][0].replace(/ \/.*/, ""))}, ${esc(us ? map.places[k][1] : index.states[map.places[k][1]].name)}</button>`).join("");
   $("picker").querySelectorAll("button").forEach(b => {  // the small bar is how well each crop does here

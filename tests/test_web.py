@@ -146,3 +146,15 @@ def test_yield_comparison_covers_every_crop():
 def test_yearly_average_is_per_year():
     rows = pd.DataFrame({"year": [2020, 2020, 2021], "yield": [10.0, 20.0, 40.0]})
     assert build.yearly(rows) == [[2020, 15.0], [2021, 40.0]]
+
+
+def test_forecast_reaches_the_place_page(client):
+    model = web.read("us", "forecast")
+    data = client.get("/api/place", query_string={"country": "us", "state": "IA", "place": "19169"}).get_json()
+    found = {c["crop"]: c["forecast"] for c in data["crops"]}
+    assert [found["corn"]["yield"], found["corn"]["low"], found["corn"]["high"]] == model["corn"]["places"]["19169"]
+    assert found["oranges"] is None
+    for crop in model.values():
+        assert crop["year"] == 2026 and all(low < value < high for value, low, high in crop["places"].values())
+    india = client.get("/api/place", query_string=LUDHIANA).get_json()
+    assert all(c["forecast"] is None for c in india["crops"])
