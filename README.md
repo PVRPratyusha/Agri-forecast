@@ -120,6 +120,13 @@ venv/bin/python src/tune.py         # optional: search for settings again, about
 venv/bin/python src/forecast.py     # test and predict, about 2 minutes
 ```
 
+**See how Optuna searched:** `src/tune.py` records every trial. Add `--try` to search without changing the saved settings, then open the dashboard:
+
+```bash
+venv/bin/python src/tune.py --try
+venv/bin/optuna-dashboard sqlite:///data/optuna.db     # http://localhost:8080
+```
+
 **Update the website's data** after running the Streamlit app once: `venv/bin/python src/india.py && venv/bin/python src/build_web_data.py`
 
 ## Project structure

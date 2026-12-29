@@ -4,7 +4,7 @@ const TWIN = {corn: "maize", maize: "corn"};  // the same crop under each countr
 const PLURAL = {sugarbeets: "sugar beets", soybean: "soybeans", groundnut: "groundnuts", chickpea: "chickpeas"};
 const named = c => PLURAL[c] || c;
 const icon = c => `<svg viewBox="0 0 64 64"><use href="/crops.svg#${(c === "maize" ? "corn" : c).replace(" ", "-")}"/></svg>`;
-const RAMP = ["#2f5795", "#2f7fae", "#36a5b0", "#6cc7a0", "#b9e08a", "#fff0a0"];  // dim to bright on navy
+const RAMP = ["#53489e", "#8b52ae", "#c45a9c", "#ee727a", "#fca35c", "#ffe383"];  // dim to bright on navy
 const country = () => document.querySelector("[name=country]:checked").value;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const cap = s => s[0].toUpperCase() + s.slice(1);
